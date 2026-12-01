@@ -45,6 +45,8 @@ export const PACKAGE_FILES = [
 	"package/LICENSES/Apache-2.0.txt",
 	"package/LICENSING.md",
 	"package/README.md",
+	"package/dist/cloud.d.ts",
+	"package/dist/cloud.js",
 	"package/dist/index.d.ts",
 	"package/dist/index.js",
 	"package/dist/types.d.ts",
@@ -69,6 +71,7 @@ export const publishManifest = (version: string) => ({
 	exports: {
 		".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
 		"./worker": { types: "./dist/worker.d.ts", default: "./dist/worker.js" },
+		"./cloud": { types: "./dist/cloud.d.ts", default: "./dist/cloud.js" },
 	},
 	files: ["dist", "LICENSING.md", "LICENSES"],
 	sideEffects: false,
@@ -111,6 +114,8 @@ export const stage = ({
 		"types.d.ts",
 		"worker.js",
 		"worker.d.ts",
+		"cloud.js",
+		"cloud.d.ts",
 	])
 		cpSync(join(distDir, file), join(stageDir, "dist", file));
 	mkdirSync(join(stageDir, "LICENSES"), { recursive: true });

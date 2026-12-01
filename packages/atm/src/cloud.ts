@@ -21,6 +21,7 @@
  */
 
 import type { WorkerFullSubject } from "@autumn/balance-engine";
+import * as adjust from "./billing/adjust.js";
 import * as bookable from "./billing/bookable.js";
 import * as rows from "./billing/rows.js";
 import { runEngineCommand as run } from "./engine.js";
@@ -30,6 +31,8 @@ import {
 	recordEngineCommand as recordEngineCommandImpl,
 } from "./ledger/outbox.js";
 import type {
+	AdjustCreditsInput,
+	AdjustCreditsResult,
 	AtmCatalogRow,
 	AtmCommand,
 	AtmCommandType,
@@ -41,6 +44,7 @@ import type {
 	AtmSubject,
 	BillingRow,
 	BookingResult,
+	ConfirmBookingInput,
 	ExpiredHold,
 	GrantsState,
 	HoldBookingInput,
@@ -77,11 +81,16 @@ export {
 	type R2BucketBinding,
 } from "./store/r2-binding-store.js";
 export type {
+	AdjustCreditsInput,
+	AdjustCreditsRefusalReason,
+	AdjustCreditsResult,
+	AdjustKind,
 	BillingPolicy,
 	BillingRow,
 	BookingContext,
 	BookingResult,
 	CheckoutParamsWithPrices,
+	ConfirmBookingInput,
 	ExpiredHold,
 	GrantsState,
 	HoldBookingInput,
@@ -181,8 +190,8 @@ export const recordEngineCommand = (
 export const holdBooking = (input: HoldBookingInput): BookingResult =>
 	bookable.holdBooking(input);
 
-/** Spends what a booking holds: the session happened. */
-export const confirmBooking = (input: SettleBookingInput): BookingResult =>
+/** Spends what a booking holds: the session happened. With `credits`, spends only that many and gives the rest back in the same write. */
+export const confirmBooking = (input: ConfirmBookingInput): BookingResult =>
 	bookable.confirmBooking(input);
 
 /** Gives back what a booking holds. */
@@ -206,3 +215,9 @@ export const expiredHolds = (input: {
 /** Applies an expired hold's own expiry action. */
 export const settleExpiredHold = (input: SettleBookingInput): BookingResult =>
 	bookable.settleExpiredHold(input);
+
+// ---- Credits ----
+
+/** An admin's change to a holder's balance of one feature: a positive one makes a new credit row (a grant), a `correction` takes credits back. One `credit.adjusted`; the same command id again is a replay. */
+export const adjustCredits = (input: AdjustCreditsInput): AdjustCreditsResult =>
+	adjust.adjustCredits(input);

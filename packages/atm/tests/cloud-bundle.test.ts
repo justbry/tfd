@@ -28,6 +28,7 @@ const EXPORTED_NAMES = [
 	"HANDLER_DDL",
 	"R2BindingStore",
 	"StaleRevision",
+	"adjustCredits",
 	"appendToOutbox",
 	"cancelBooking",
 	"checkoutParams",

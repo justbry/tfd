@@ -435,14 +435,18 @@ describe("built library", () => {
 		await writeFile(
 			join(dir, "typed-cloud.ts"),
 			[
-				'import { StaleRevision, appendToOutbox, durableSqlDatabase, holdBooking, loadSubjectRows, writeSubjectRows, type DurableSqlStorage, type HoldBookingInput, type SqlDatabase } from "./dist/cloud.js";',
+				'import { StaleRevision, adjustCredits, appendToOutbox, confirmBooking, durableSqlDatabase, holdBooking, loadSubjectRows, writeSubjectRows, type AdjustCreditsInput, type ConfirmBookingInput, type DurableSqlStorage, type HoldBookingInput, type SqlDatabase } from "./dist/cloud.js";',
 				"declare const storage: DurableSqlStorage;",
 				"declare const input: HoldBookingInput;",
 				"const db: SqlDatabase = durableSqlDatabase(storage);",
+				"declare const settle: ConfirmBookingInput;",
+				"declare const adjust: AdjustCreditsInput;",
 				"const held = holdBooking(input);",
+				"const partial = confirmBooking({ ...settle, credits: 3 });",
+				"const granted = adjustCredits(adjust);",
 				'const stored = loadSubjectRows(db, "sch|live|family:f");',
 				"const stale: StaleRevision = new StaleRevision(1, 2);",
-				"export { held, stored, stale, appendToOutbox, writeSubjectRows };",
+				"export { held, partial, granted, stored, stale, appendToOutbox, writeSubjectRows };",
 			].join("\n"),
 		);
 		await writeFile(
