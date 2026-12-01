@@ -156,6 +156,7 @@ import type {
 	CheckpointKpiRow,
 	CheckpointStep,
 	CloverEndpointCheck,
+	ConfirmBookingInput,
 	CreateCloverEndpointInput,
 	CreatedWebhookEndpoint,
 	CreateSessionGiftCodeInput,
@@ -1243,8 +1244,13 @@ export const quoteBooking = (input: QuoteInput): BookingQuote =>
 export const holdBooking = (input: HoldBookingInput): BookingResult =>
 	bookable.holdBooking(input);
 
-/** Spends what a booking holds (`finalize` at the lock's value): the session happened. Makes `credit.spent`. */
-export const confirmBooking = (input: SettleBookingInput): BookingResult =>
+/**
+ * Spends what a booking holds (`finalize` at the lock's value): the session happened. Makes `credit.spent`. With `credits`
+ * it spends only that many of the held credits (the oldest the lock took) and gives the rest back in the same write, as a
+ * release does (`credit.spent` of `credits`, `credit.released` of the rest). Another `credits` for a booking a confirm
+ * already settled is `booking_conflict`; above the hold is `bad_input`.
+ */
+export const confirmBooking = (input: ConfirmBookingInput): BookingResult =>
 	bookable.confirmBooking(input);
 
 /** Gives back what a booking holds (`finalize` at 0): the credits return to the rows they came from. */

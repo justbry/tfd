@@ -29,6 +29,7 @@ export type {
 	CheckoutRefusal,
 	CheckoutResult,
 	CheckoutSessionFact,
+	ConfirmBookingInput,
 	CreateSessionGiftCodeInput,
 	CreateSessionGiftCodeResult,
 	DollarGiftInput,
