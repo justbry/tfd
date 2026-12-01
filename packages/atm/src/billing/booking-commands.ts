@@ -5,7 +5,7 @@
  * randomness; every id is made from the booking id.
  *
  * Engine mapping: hold is `track` with a lock, settle is `finalize` (`finalValue` null spends what the lock took, 0 gives it
- * back) and an expired hold that confirms is `confirmExpiredLock`. `commandOrg(policy)` is on every command that draws, so
+ * back, and a number spends that many) and an expired hold that confirms is `confirmExpiredLock`. `commandOrg(policy)` is on every command that draws, so
  * the row that lapses soonest is drawn first and a release returns the credits to the rows they came from.
  *
  * The engine's stored rows keep only an open lock's ids, and `finalize` needs the whole lock row, so the row is kept in
@@ -27,6 +27,11 @@
  *   lapse (`credit.expired`). A row with no rollover lapses them all.
  * Units that do not come back are left off the lock the `finalize` settles, so the engine never puts them back; the events
  * book them as released, then expired or adjusted (`payload.withheld`).
+ *
+ * A confirm of part of a hold (`confirmBooking` with `credits`) spends the oldest units the lock took (the engine gives back
+ * newest first) and releases the rest by the rules above: the spent units clear what refunded invoices are owed on their
+ * rows, the returned ones are planned as a release's (so lapsed, refunded and reset rows are handled on the units that go
+ * back, not on the ones spent), and the lock the `finalize` settles is the spent units followed by the units that come back.
  */
 import type {
 	SubjectState,
@@ -46,6 +51,7 @@ import type {
 	BookingRefusal,
 	BookingRefusalReason,
 	BookingResult,
+	ConfirmBookingInput,
 	ExpiredHold,
 	GrantsState,
 	HoldBookingInput,
@@ -82,6 +88,7 @@ type Action = "spend" | "release";
 type SettledBy = NonNullable<BookingRecord["settledBy"]>;
 type Expiry = "confirm" | "release";
 type CreditCost = Extract<BookingCost, { kind: "credits" }>;
+type CreditRecord = BookingRecord & { cost: CreditCost };
 
 const refuse = (
 	reason: BookingRefusalReason,
@@ -453,7 +460,13 @@ type Intent = {
 	late?: boolean;
 	/** How the events book a spend: `confirm` is `spent`, the rest are credits the holder forfeits. */
 	forfeits?: boolean;
+	/** A `confirm` of part of the hold: the credits to spend (absent: the whole hold). */
+	credits?: number;
 };
+
+/** What a settled record spent: `settledCredits` when it was a partial confirm, else the whole cost. */
+const spentCreditsOf = (record: CreditRecord): number =>
+	record.settledCredits ?? record.cost.credits;
 
 const sameSettled = (record: BookingRecord, intent: Intent): boolean => {
 	if (intent.call === "cancel")
@@ -462,7 +475,7 @@ const sameSettled = (record: BookingRecord, intent: Intent): boolean => {
 };
 
 const settledResult = (
-	record: BookingRecord,
+	record: CreditRecord,
 	intent: Intent,
 	bookingId: string,
 ): BookingResult => {
@@ -471,6 +484,16 @@ const settledResult = (
 			"already_settled",
 			`booking ${bookingId} is already ${record.state}${record.settledBy ? ` (${record.settledBy})` : ""}; this call would ${intent.action} it`,
 		);
+	// A confirm names how much it spends (absent: the whole hold): a replay must name what was spent.
+	if (intent.call === "confirm") {
+		const spent = spentCreditsOf(record);
+		const asked = intent.credits ?? record.cost.credits;
+		if (asked !== spent)
+			return refuse(
+				"booking_conflict",
+				`booking ${bookingId} is already ${record.state} with ${spent} credits spent; this call confirms ${asked}`,
+			);
+	}
 	return {
 		ok: true,
 		rowChanges: null,
@@ -483,7 +506,7 @@ const settledResult = (
 };
 
 type Decide = (
-	record: BookingRecord & { cost: CreditCost },
+	record: CreditRecord,
 	input: SettleBookingInput,
 ) => Intent | BookingRefusal;
 
@@ -507,10 +530,11 @@ const settle = (input: SettleBookingInput, decide: Decide): BookingResult => {
 			"not_credits",
 			`booking ${bookingId} is not a credits booking (${record.state}, ${record.cost.kind})`,
 		);
-	const credited = record as BookingRecord & { cost: CreditCost };
+	const credited = record as CreditRecord;
 	const intent = decide(credited, input);
 	if ("ok" in intent) return intent;
-	if (record.state !== "held") return settledResult(record, intent, bookingId);
+	if (record.state !== "held")
+		return settledResult(credited, intent, bookingId);
 
 	const expiry = recordExpiry(record);
 	if (
@@ -530,9 +554,20 @@ const settle = (input: SettleBookingInput, decide: Decide): BookingResult => {
 	const { cost } = credited;
 	const { lock } = record;
 	const feature = cost.featureId;
+	// A confirm of fewer credits than the hold took: the rest goes back as a release gives it back.
+	const partial =
+		intent.credits !== undefined && intent.credits < cost.credits
+			? intent.credits
+			: null;
 	const settledRecord = (state: "spent" | "released"): BookingRecord => {
 		const { lock: _lock, resetsAt: _resetsAt, ...rest } = record;
-		return { ...rest, state, settledAt: input.now, settledBy: intent.by };
+		return {
+			...rest,
+			state,
+			settledAt: input.now,
+			settledBy: intent.by,
+			...(partial === null ? {} : { settledCredits: partial }),
+		};
 	};
 	const result = intent.action === "spend" ? "spent" : "released";
 	const confirmsExpired = intent.call === "expiry" && intent.action === "spend";
@@ -540,7 +575,7 @@ const settle = (input: SettleBookingInput, decide: Decide): BookingResult => {
 		type: "finalize",
 		lock: settled,
 		internalFeatureId: `feat_${feature}`,
-		finalValue: intent.action === "spend" ? null : 0,
+		finalValue: intent.action === "spend" ? partial : 0,
 		properties: null,
 	});
 	const step: Step = {
@@ -562,32 +597,60 @@ const settle = (input: SettleBookingInput, decide: Decide): BookingResult => {
 			: finalize(lock),
 		next: () => settledRecord(result),
 	};
+	const releaseStep = (
+		state: SubjectState,
+		given: { lock: HoldLock; grants: GrantsState },
+	): Partial<Step> & { lock: HoldLock } => {
+		const plan = releasePlan({
+			input,
+			grants: given.grants,
+			record,
+			lock: given.lock,
+			state,
+		});
+		return {
+			lock: plan.lock,
+			events: plan.withheld
+				? { ...step.events, payload: { withheld: plan.withheld } }
+				: step.events,
+			followUps: plan.rollovers.map(
+				(rollover): FollowUp => ({
+					step: `${intent.by}:rollover:${rollover.rowId}`,
+					events: { reason: ROLLOVER_REASON },
+					command: rolloverCommand(bookingId, rollover),
+				}),
+			),
+			invoices: plan.invoices,
+		};
+	};
+	const planned = (state: SubjectState): Partial<Step> => {
+		if (partial !== null) {
+			// The oldest units are the ones spent; what they took clears what refunded invoices are owed, and the rest is
+			// released as a release would (lapsed rows, refunded units, rollovers), then the lock is put back together.
+			const { head, tail } = splitLock(lock, partial);
+			const { lock: tailLock, ...released } = releaseStep(state, {
+				lock: tail,
+				grants: { ...grants, invoices: spentOwed(grants, head) },
+			});
+			const settled = {
+				...lock,
+				deltas: [...rawDeltasOf(head), ...rawDeltasOf(tailLock)],
+			};
+			return { command: finalize(settled), ...released };
+		}
+		const { lock: releasing, ...released } = releaseStep(state, {
+			lock,
+			grants,
+		});
+		return { command: finalize(releasing), ...released };
+	};
 	const executed = execute({
 		input,
 		grants,
 		step:
-			intent.action === "spend"
+			intent.action === "spend" && partial === null
 				? { ...step, invoices: spentOwed(grants, lock) }
-				: {
-						...step,
-						plan: (state) => {
-							const plan = releasePlan({ input, grants, record, state });
-							return {
-								command: finalize(plan.lock),
-								events: plan.withheld
-									? { ...step.events, payload: { withheld: plan.withheld } }
-									: step.events,
-								followUps: plan.rollovers.map(
-									(rollover): FollowUp => ({
-										step: `${intent.by}:rollover:${rollover.rowId}`,
-										events: { reason: ROLLOVER_REASON },
-										command: rolloverCommand(bookingId, rollover),
-									}),
-								),
-								invoices: plan.invoices,
-							};
-						},
-					},
+				: { ...step, plan: planned },
 	});
 	if (!executed.ok || intent.call !== "cancel") return executed;
 	return { ...executed, late: intent.late === true };
@@ -642,6 +705,37 @@ const deltaFor = (
 		usageDelta: share(delta.usageDelta),
 		valueDelta: share(delta.valueDelta),
 	};
+};
+
+const rawDeltasOf = (lock: HoldLock): Record<string, unknown>[] =>
+	(lock.deltas as Record<string, unknown>[] | undefined) ?? [];
+
+/**
+ * Splits a lock's deltas at `credits` units, oldest first (the order the lock took them, and the reverse of the order the
+ * engine's unwind gives back): the head is what a partial confirm spends, the tail what it gives back. A delta that
+ * straddles the split is shared out.
+ */
+const splitLock = (
+	lock: HoldLock,
+	credits: number,
+): { head: HoldLock; tail: HoldLock } => {
+	const deltas = rawDeltasOf(lock);
+	const head: Record<string, unknown>[] = [];
+	const tail: Record<string, unknown>[] = [];
+	let remaining = credits;
+	for (const delta of deltas) {
+		const [taken] = lockDeltasOf({ deltas: [delta] });
+		if (!taken) {
+			head.push(delta);
+			continue;
+		}
+		const spent = Math.min(remaining, taken.units);
+		remaining -= spent;
+		if (spent > 0) head.push(deltaFor(delta, taken.units, spent));
+		if (spent < taken.units)
+			tail.push(deltaFor(delta, taken.units, taken.units - spent));
+	}
+	return { head: { ...lock, deltas: head }, tail: { ...lock, deltas: tail } };
 };
 
 type CatalogRollover = {
@@ -722,14 +816,16 @@ const releasePlan = ({
 	input,
 	grants,
 	record,
+	lock,
 	state,
 }: {
 	input: BookingContext;
 	grants: GrantsState;
 	record: BookingRecord;
+	/** The lock to give back: the booking's whole lock, or the part of it a partial confirm does not spend. */
+	lock: HoldLock;
 	state: SubjectState;
 }): ReleasePlan => {
-	const lock = record.lock as HoldLock;
 	const deltas = (lock.deltas as Record<string, unknown>[] | undefined) ?? [];
 	let { invoices } = grants;
 	let expired = 0;
@@ -845,9 +941,33 @@ const rolloverCommand = (
 	],
 });
 
-/** Spends what the booking holds (the session happened). */
-export const confirmBooking = (input: SettleBookingInput): BookingResult =>
-	settle(input, () => ({ action: "spend", by: "confirm", call: "confirm" }));
+/**
+ * Spends what the booking holds (the session happened), or only `credits` of it and gives the rest back, in one write
+ * (`credits` absent: the whole hold). The spent credits are the oldest the lock took; the rest goes back as a release
+ * gives it back. The same call again is a replay; another `credits` for a settled booking is `booking_conflict`.
+ */
+export const confirmBooking = (input: ConfirmBookingInput): BookingResult => {
+	const { credits } = input;
+	if (credits !== undefined && (!Number.isSafeInteger(credits) || credits < 1))
+		return refuse("bad_input", "credits must be a whole number of 1 or more");
+	return settle(input, (record) => {
+		if (
+			credits !== undefined &&
+			record.state === "held" &&
+			credits > record.cost.credits
+		)
+			return refuse(
+				"bad_input",
+				`booking ${input.bookingId} holds ${record.cost.credits} credits: it cannot confirm ${credits}`,
+			);
+		return {
+			action: "spend",
+			by: "confirm",
+			call: "confirm",
+			...(credits === undefined ? {} : { credits }),
+		};
+	});
+};
 
 /** Gives back what the booking holds. */
 export const releaseBooking = (input: SettleBookingInput): BookingResult =>
