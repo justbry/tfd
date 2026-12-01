@@ -20,6 +20,11 @@
 			"bun": "./src/worker.ts",
 			"default": "./dist/worker.js"
 		},
+		"./cloud": {
+			"types": "./dist/cloud.d.ts",
+			"bun": "./src/cloud.ts",
+			"default": "./dist/cloud.js"
+		},
 		"./scenarios": {
 			"types": "./src/scenario/api.ts",
 			"bun": "./src/scenario/api.ts",

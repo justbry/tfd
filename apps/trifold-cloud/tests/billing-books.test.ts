@@ -2,13 +2,14 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { trifoldLookupKey } from "../../../catalog/trifold/check.ts";
 import {
+	durableSqlDatabase,
 	HANDLER_DDL,
 	signStripePayload,
 } from "../../../packages/atm/src/cloud.ts";
+import { splitStatements } from "../../../packages/atm/src/handler/durable-sql.ts";
 import { invoicePaid } from "../../../packages/atm/src/scenario/stripe-events.ts";
 import { PUBLISHED } from "../src/billing/plans";
 import { schoolHintOf } from "../src/billing/webhook";
-import { durableSqlDatabase, splitStatements } from "../src/do-sql";
 import worker from "../src/index";
 import {
 	applyBillingEvent,

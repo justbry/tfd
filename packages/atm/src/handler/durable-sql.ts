@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlValue } from "../../../packages/atm/src/cloud.ts";
+import type { SqlDatabase, SqlValue } from "../types.js";
 
 /** The part of a Durable Object's `ctx.storage` the adapter uses. */
 export type DurableSqlStorage = {

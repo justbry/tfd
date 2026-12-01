@@ -5,6 +5,8 @@
  * and its alarm for customer orgs arrive in M3.
  */
 import {
+	type DurableSqlStorage,
+	durableSqlDatabase,
 	HANDLER_DDL,
 	handleStripeWebhook,
 	R2BindingStore,
@@ -16,7 +18,6 @@ import {
 } from "../../../packages/atm/src/cloud.ts";
 import { invoicePaidFee } from "./billing/fees";
 import { SCHOOL_IDS, webhookContext } from "./billing/plans";
-import { type DurableSqlStorage, durableSqlDatabase } from "./do-sql";
 import type { CloudEnv } from "./env";
 
 /** The Durable Object that keeps Trifold's own books (its subscriptions, PLAN.md section 5). */

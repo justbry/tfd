@@ -1,6 +1,8 @@
 import type { ChainLink, Role } from "tfd-notes";
-import type { SqlDatabase } from "../../../../packages/atm/src/cloud.ts";
-import { durableSqlDatabase } from "../do-sql";
+import {
+	durableSqlDatabase,
+	type SqlDatabase,
+} from "../../../../packages/atm/src/cloud.ts";
 import type { DurableObjectNamespace } from "../env";
 import type { DurableObjectState } from "../org-do";
 import type { AgentRole } from "./org";

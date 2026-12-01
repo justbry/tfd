@@ -13,7 +13,7 @@ import {
 	validateStream,
 } from "tfd-notes";
 import { verifyNoteBundle, verifyNoteDocument } from "tfd-verify-notes";
-import { durableSqlDatabase } from "../src/do-sql";
+import { durableSqlDatabase } from "../../../packages/atm/src/cloud.ts";
 import {
 	migrateNote,
 	NOTE_MIGRATIONS,
