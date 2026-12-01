@@ -414,6 +414,59 @@ describe("built library", () => {
 		]);
 	}, 60_000);
 
+	test("the `tfd/cloud` subpath points at built files, and the cloud declarations typecheck against the built package alone", async () => {
+		const subpath = JSON.parse(
+			readFileSync(join(import.meta.dir, "../package.json"), "utf8"),
+		).exports["./cloud"];
+		expect(subpath).toEqual({
+			types: "./dist/cloud.d.ts",
+			bun: "./src/cloud.ts",
+			default: "./dist/cloud.js",
+		});
+		expect(existsSync(join(dir, "dist/cloud.d.ts"))).toBe(true);
+		expect(existsSync(join(dir, "dist/cloud.js"))).toBe(true);
+		const declarations = readFileSync(join(dir, "dist/cloud.d.ts"), "utf8");
+		expect(declarations).toContain("export declare const durableSqlDatabase");
+		expect(declarations).toContain("export declare const holdBooking");
+		// A helper the inlined modules declare but `cloud.js` does not export is not exported by the declarations either.
+		expect(declarations).not.toContain(
+			"export declare const migrateHandlerSchema",
+		);
+		await writeFile(
+			join(dir, "typed-cloud.ts"),
+			[
+				'import { StaleRevision, appendToOutbox, durableSqlDatabase, holdBooking, loadSubjectRows, writeSubjectRows, type DurableSqlStorage, type HoldBookingInput, type SqlDatabase } from "./dist/cloud.js";',
+				"declare const storage: DurableSqlStorage;",
+				"declare const input: HoldBookingInput;",
+				"const db: SqlDatabase = durableSqlDatabase(storage);",
+				"const held = holdBooking(input);",
+				'const stored = loadSubjectRows(db, "sch|live|family:f");',
+				"const stale: StaleRevision = new StaleRevision(1, 2);",
+				"export { held, stored, stale, appendToOutbox, writeSubjectRows };",
+			].join("\n"),
+		);
+		await writeFile(
+			join(dir, "tsconfig-cloud.json"),
+			JSON.stringify({
+				compilerOptions: {
+					strict: true,
+					module: "nodenext",
+					moduleResolution: "nodenext",
+					target: "es2022",
+					types: [],
+					noEmit: true,
+				},
+				files: ["typed-cloud.ts"],
+			}),
+		);
+		run([
+			process.execPath,
+			require.resolve("typescript/bin/tsc"),
+			"-p",
+			"tsconfig-cloud.json",
+		]);
+	}, 60_000);
+
 	test("the worker bundle reads a log through a Store and builds views, under Node, with no node_modules", async () => {
 		const root = join(import.meta.dir, "../fixtures/vibes-year");
 		cpSync(root, join(dir, "worker-books"), { recursive: true });

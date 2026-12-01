@@ -2,6 +2,10 @@
 
 The sections for past releases keep the name the engine had then, `atm`.
 
+## Unreleased
+
+- **`tfd/cloud`: a Worker-safe entry for a Durable Object (may).** Additive: nothing existing changes. The package has a new `./cloud` subpath (`dist/cloud.js`, `dist/cloud.d.ts`) for a Cloudflare Worker and Durable Object that runs the engine, with the `nodejs_compat` flag. It exports `durableSqlDatabase` (the `SqlDatabase` over `ctx.storage`, formerly kept in `apps/trifold-cloud`), `loadSubjectRows` and `writeSubjectRows`, `runEngineCommand`, `recordEngineCommand`, `appendToOutbox`, `subjectFromRows`, `rowChangesFromMutation`, `StaleRevision`, the booking commands, and the handler, shipper and checkout functions it already had. Import from `tfd/cloud`, never from `tfd`, in a Worker: the main entry pulls in `node:fs`, DuckDB and `FolderStore`. See the README ("Running tfd in a Durable Object").
+
 ## Moving to 0.12.0 from 0.11.1
 
 B4 Uni as its own merchant (#105, #108, #109) and promissory notes with Pay later (#106, #107). The pin moves to `tfd-v0.12.0` (asset `tfd-0.12.0.tgz`), keeping the dependency key `atm`. A caller that changes nothing validates, publishes, checks out and books as on 0.11.1, except for the types:
