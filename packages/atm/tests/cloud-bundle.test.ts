@@ -24,6 +24,41 @@ const FORBIDDEN_INPUTS = [
 ];
 const DYNAMIC_CODE = /(?:^|[^\w$.])eval\s*\(|new\s+Function\s*\(/g;
 
+const EXPORTED_NAMES = [
+	"HANDLER_DDL",
+	"R2BindingStore",
+	"StaleRevision",
+	"adjustCredits",
+	"appendToOutbox",
+	"cancelBooking",
+	"checkoutParams",
+	"confirmBooking",
+	"durableSqlDatabase",
+	"expiredHolds",
+	"grantsFromRows",
+	"grantsRow",
+	"handleStripeWebhook",
+	"holdBooking",
+	"loadSubjectRows",
+	"lookupKeyOf",
+	"menuCatalogRows",
+	"noShowBooking",
+	"recordEngineCommand",
+	"releaseBooking",
+	"rowChangesFromMutation",
+	"runEngineCommand",
+	"settleExpiredHold",
+	"shipOutbox",
+	"signStripePayload",
+	"subjectFromRows",
+	"subjectKey",
+	"tierPriceKey",
+	"toStripeForm",
+	"verifyStripeSignature",
+	"withPriceIds",
+	"writeSubjectRows",
+];
+
 describe("the cloud (write side) bundle", () => {
 	let bundle: WorkerBundle;
 	beforeAll(async () => {
@@ -49,20 +84,15 @@ describe("the cloud (write side) bundle", () => {
 		expect(bundle.nodeBuiltins).toEqual(["node:crypto", "node:util"]);
 	});
 
-	test("exports the handler, its DDL, the shipper, the R2 store and checkout, and no validator", () => {
-		expect(Object.keys(cloud).sort()).toEqual([
-			"HANDLER_DDL",
-			"R2BindingStore",
-			"checkoutParams",
-			"handleStripeWebhook",
-			"lookupKeyOf",
-			"menuCatalogRows",
-			"shipOutbox",
-			"signStripePayload",
-			"tierPriceKey",
-			"toStripeForm",
-			"verifyStripeSignature",
-			"withPriceIds",
-		]);
+	test("exports the handler, its DDL, the shipper, the R2 store, checkout, the DO SQL adapter and the engine's row loop, and no validator", () => {
+		expect(Object.keys(cloud).sort()).toEqual(EXPORTED_NAMES);
+	});
+
+	test("the built bundle exports exactly those names", async () => {
+		const built = await bundleWorker("src/cloud.ts");
+		const url = `data:text/javascript;base64,${Buffer.from(built.text).toString("base64")}`;
+		const loaded = (await import(url)) as Record<string, unknown>;
+		expect(Object.keys(loaded).sort()).toEqual(EXPORTED_NAMES);
+		for (const name of EXPORTED_NAMES) expect(loaded[name]).toBeDefined();
 	});
 });

@@ -218,6 +218,37 @@ Call it after every engine command, with a `commandId` of its own for each comma
 
 `payload.complete` is a claim by the writer that it logs every command it runs, so a replay may step over a revision that has no event (a write of the grants row alone). The handler sets it; these functions set it only with `logsEveryCommand: true`, which a caller says only if it records every command for the subject. `replayEvents` reads it only for commands named `<ULID>:<step>` (the handler's names), so a caller whose command ids are anything else needs nothing. One call is for a command that moves one feature (`track`, `finalize`, `confirmExpiredLock`, `updateBalance`); the multi-feature commands (`reset`, `applyBillingPlan`) are the handler's and are not recorded here.
 
+### Running tfd in a Durable Object
+
+A Cloudflare Worker with a Durable Object (one object per school, say) can run the engine over the object's own SQLite. Import from the `tfd/cloud` subpath (`dist/cloud.js` and `dist/cloud.d.ts`; `src/cloud.ts` under Bun), not from `tfd`: the main entry pulls in `node:fs`, DuckDB and `FolderStore`, which a Worker cannot run. `tests/cloud-bundle.test.ts` bundles the entry the way Wrangler does and fails on any of them, on `eval`, and on a change to the list below. It needs the `nodejs_compat` flag (`node:crypto`, `node:util`). Ajv is in the bundle but never compiled: `validateMenu` and `resolvePolicy` are not exported, so validate the menu and resolve the policy where they are published (Bun or Node) and hand the results to the object.
+
+What `tfd/cloud` exports:
+
+- **The database.** `durableSqlDatabase(ctx.storage)` is the `SqlDatabase` over Durable Object SQLite (`transaction` is `transactionSync`, which the engine never nests), and `HANDLER_DDL` creates the tables (run it once per wake: `db.exec(HANDLER_DDL)`; it is idempotent).
+- **The rows.** `loadSubjectRows(db, subjectKey)` and `writeSubjectRows(db, rowChanges)` read and write a subject's rows and revision in `atm_rows` and `atm_subjects`; `subjectKey(identity)`, `subjectFromRows`, `rowChangesFromMutation`, `grantsFromRows`, `grantsRow` and `StaleRevision` are as in the library. A caller with its own tables (as the family service has) reads and writes them itself.
+- **The commands.** `runEngineCommand`, `recordEngineCommand`, `appendToOutbox`, and the booking commands `holdBooking`, `confirmBooking`, `releaseBooking`, `cancelBooking`, `noShowBooking`, `expiredHolds` and `settleExpiredHold`.
+- **The webhook, the books and checkout.** `handleStripeWebhook`, `signStripePayload`, `verifyStripeSignature`, `shipOutbox` with `R2BindingStore` (the outbox to an R2 binding), `menuCatalogRows`, and `checkoutParams`, `withPriceIds`, `toStripeForm`, `lookupKeyOf` and `tierPriceKey`.
+
+The pattern is the one above ("Logging the family service's own commands"), in one `transactionSync` per command: read the rows and revision, run the command, write the row changes under the revision, record the events. A stale revision throws `StaleRevision` and rolls the whole transaction back: read again and retry.
+
+```ts
+import { appendToOutbox, durableSqlDatabase, HANDLER_DDL, holdBooking, loadSubjectRows, writeSubjectRows } from "tfd/cloud";
+
+const db = durableSqlDatabase(this.ctx.storage);
+db.exec(HANDLER_DDL);
+
+db.transaction(() => {
+	const { rows, revision } = loadSubjectRows(db, key);
+	const result = holdBooking({ menu, menuVersion, policy, policyVersion, catalog, rows, revision, now, bookingId, featureId: "visit", credits: 1, startsAt, expiresAt });
+	if (!result.ok) return result; // a typed refusal: nothing to write
+	if (result.rowChanges) writeSubjectRows(db, result.rowChanges); // revision-checked
+	appendToOutbox(db, result.events, "live"); // the outbox, shipped later by shipOutbox
+	return result;
+});
+```
+
+`tests/cloud-durable-object.test.ts` runs a hold and a confirm this way over a fake `ctx.storage`, resolving `tfd/cloud` through the package's `exports`.
+
 ### Membership status
 
 `incomplete` means the first payment is not finished (Stripe `incomplete`); the other values are `active`, `past_due`, `ended` and `inactive` (`status.ts`).
@@ -228,7 +259,7 @@ The Trifold engine prices what a booking or an event costs and spends the credit
 
 - `validateBilling(billing, menu)` checks an item's price tag: `free`, `included { featureId, credits, tierIds? }`, `price { amount, currency }` or `included_or_price` (credits for the tiers in `tierIds` that can afford it, the price for the rest).
 - `quoteBooking(...)` gives the cost for one member: nothing, credits to hold, or a price, or a typed refusal.
-- `holdBooking`, `confirmBooking`, `releaseBooking`, `cancelBooking`, `noShowBooking`, `expiredHolds`, `settleExpiredHold` hold credits on an engine lock (the balance's `held`), then spend them or give them back. `cancelBooking` and `noShowBooking` follow `policy.cancelCutoffHours`, `policy.lateCancel` and `policy.noShow`. Each takes the subject's rows and returns one write and its events, like `handleStripeEvent`; the events include `credit.low` and `credit.depleted` at `policy.lowCreditThreshold`.
+- `holdBooking`, `confirmBooking`, `releaseBooking`, `cancelBooking`, `noShowBooking`, `expiredHolds`, `settleExpiredHold` hold credits on an engine lock (the balance's `held`), then spend them or give them back. `confirmBooking` takes an optional `credits` (1 to what the hold took) to spend only part of a hold and give the rest back in the same write (`credit.spent` of `credits`, `credit.released` of the rest; the oldest credits the lock took are the ones spent; `BookingRecord.settledCredits` keeps it); the same `credits` again is a replay, another `credits` is `booking_conflict`, and more than the hold is `bad_input`. `cancelBooking` and `noShowBooking` follow `policy.cancelCutoffHours`, `policy.lateCancel` and `policy.noShow`. Each takes the subject's rows and returns one write and its events, like `handleStripeEvent`; the events include `credit.low` and `credit.depleted` at `policy.lowCreditThreshold`.
 - `bookingCheckoutParams(...)` makes a payment-mode Checkout Session for a paid booking; `handleStripeEvent` answers `checkout.session.completed`, `.expired` and the refund of its charge with a `booking` outcome (`paid`, `expired`, `refunded`, `partly_refunded`). A paid booking and its refund also book money lines (below, "Money lines"): a booking has no invoice, so its payment is paired with Stripe's payment intents by `reconcile`.
 - Member codes are `menu.codes` (percent off tiers; `menuToStripe` makes the coupon and promotion code, `checkoutParams` allows or applies a code; a code's `intervals`, such as `["year"]`, limits it to checkouts at those intervals: `checkoutParams` refuses it at another one (`code_not_applicable`) and offers typing only when a code is valid for the checkout's interval, because Stripe cannot restrict a code by price); `dollarGiftOps` makes a one-use dollar gift's Stripe steps; `createSessionGiftCode` and `redeemSessionGiftCode` make and redeem a code that grants credits, once, with no Stripe.
 - A discount never changes the credits an invoice grants.
@@ -306,6 +337,8 @@ bun run --cwd packages/atm build   # or: bun build.ts <outDir>
 | `dist/atm.js` | the CLI, one file, engine bundled (about 2 MB) |
 | `dist/index.js` | the library (about 2.3 MB), one ESM file, engine, ajv and the JSON schemas and mappings bundled; runs under Bun and Node with no `node_modules` |
 | `dist/index.d.ts`, `dist/types.d.ts` | the library's types; they import nothing else (the build fails if they would) |
+| `dist/worker.js`, `dist/worker.d.ts` | the `tfd/worker` subpath: the read side of the ledger for a Worker |
+| `dist/cloud.js`, `dist/cloud.d.ts` | the `tfd/cloud` subpath: the write side for a Worker and Durable Object (see "Running tfd in a Durable Object") |
 
 The public types (`src/types.ts`) are the Trifold engine's own JSON shapes, not the engine's zod types, so a consumer needs no engine, zod or `@autumn/shared` types. `tests/types.test.ts` stops compiling if the engine's types stop fitting them; `tests/dist.test.ts` builds into an empty directory and typechecks and runs the result there.
 

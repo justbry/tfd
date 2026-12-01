@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { R2BucketBinding } from "../../../packages/atm/src/cloud.ts";
-import { splitStatements } from "../src/do-sql";
+import { splitStatements } from "../../../packages/atm/src/handler/durable-sql.ts";
 import type {
 	CloudEnv,
 	D1Database,

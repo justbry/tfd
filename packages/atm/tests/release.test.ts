@@ -133,6 +133,10 @@ describe("the publish package.json", () => {
 					types: "./dist/worker.d.ts",
 					default: "./dist/worker.js",
 				},
+				"./cloud": {
+					types: "./dist/cloud.d.ts",
+					default: "./dist/cloud.js",
+				},
 			},
 			files: ["dist", "LICENSING.md", "LICENSES"],
 			sideEffects: false,
@@ -210,7 +214,7 @@ describe("the tarball", () => {
 		expect(digests(packed).sha256).not.toBe(digests(tarball).sha256);
 	});
 
-	test("installed into an empty directory it exports what the ledger emission pins, from `tfd` and `tfd/worker`, under Bun and Node", async () => {
+	test("installed into an empty directory it exports what the ledger emission pins, from `tfd`, `tfd/worker` and `tfd/cloud`, under Bun and Node", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "atm-install-exports-"));
 		await writeFile(
 			join(dir, "package.json"),
@@ -235,13 +239,21 @@ describe("the tarball", () => {
 			"ledgerRows",
 			"runViews",
 		];
+		const cloudNames = [
+			"adjustCredits",
+			"confirmBooking",
+			"durableSqlDatabase",
+			"holdBooking",
+			"runEngineCommand",
+		];
 		await writeFile(
 			join(dir, "exports.mjs"),
 			[
 				'import * as root from "tfd";',
 				'import * as worker from "tfd/worker";',
+				'import * as cloud from "tfd/cloud";',
 				"const kinds = (module, names) => Object.fromEntries(names.map((name) => [name, typeof module[name]]));",
-				`console.log(JSON.stringify({ root: kinds(root, ${JSON.stringify(rootNames)}), worker: kinds(worker, ${JSON.stringify(workerNames)}) }));`,
+				`console.log(JSON.stringify({ root: kinds(root, ${JSON.stringify(rootNames)}), worker: kinds(worker, ${JSON.stringify(workerNames)}), cloud: kinds(cloud, ${JSON.stringify(cloudNames)}) }));`,
 			].join("\n"),
 		);
 		for (const runtime of ["bun", "node"]) {
@@ -258,6 +270,9 @@ describe("the tarball", () => {
 			);
 			expect(kinds.worker).toEqual(
 				Object.fromEntries(workerNames.map((name) => [name, "function"])),
+			);
+			expect(kinds.cloud).toEqual(
+				Object.fromEntries(cloudNames.map((name) => [name, "function"])),
 			);
 		}
 	}, 60_000);

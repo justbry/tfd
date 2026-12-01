@@ -155,17 +155,13 @@ import {
 	mappingFor,
 	normalize,
 } from "../billing/normalize.js";
-import {
-	type BillingRow,
-	grantsFromRows,
-	StaleRevision,
-	subjectKey,
-} from "../billing/rows.js";
+import { grantsFromRows, StaleRevision, subjectKey } from "../billing/rows.js";
 import { appendToOutbox } from "../ledger/outbox.js";
 import type {
 	AtmEnv,
 	AtmEvent,
 	BillingInvoice,
+	BillingRow,
 	InputOutcome,
 	InvoicePaymentFact,
 	RowChanges,
@@ -607,7 +603,7 @@ export const loadSubject = (
 };
 
 /** The step-by-step write from `schema/storage/rows.v1.sql`; a revision that is not the expected one is StaleRevision. */
-const writeRows = (db: SqlDatabase, changes: RowChanges): void => {
+export const writeRows = (db: SqlDatabase, changes: RowChanges): void => {
 	const { subjectKey: key, expectedRevision, nextRevision } = changes;
 	let moved = db.run(
 		`UPDATE atm_subjects SET revision = ? WHERE subject_key = ? AND revision = ?`,
