@@ -1815,6 +1815,11 @@ export type BookingRecord = {
 		| "no_show"
 		| "release"
 		| "expiry";
+	/**
+	 * The credits a `confirmBooking` spent when it confirmed only part of the hold (the rest was given back, as a release
+	 * gives it back). Absent when the whole hold was spent or released, so a record from before this field reads as before.
+	 */
+	settledCredits?: number;
 	/** A paid booking's payment (a `booking` payment mode checkout). */
 	payment?: {
 		sessionId: string;
@@ -1872,6 +1877,15 @@ export type HoldBookingInput = BookingContext & {
 
 /** The same for confirm, release, cancel and no-show: which booking, and the context. */
 export type SettleBookingInput = BookingContext & { bookingId: string };
+
+/**
+ * `confirmBooking`: `SettleBookingInput` and, optionally, how many of the held credits the session used. `credits`
+ * (a whole number from 1 to what the hold took) spends that many and gives the rest back in the same write, as a release
+ * would (the oldest credits the lock took are the ones spent); `BookingRecord.settledCredits` keeps it. Absent, or equal
+ * to the hold, spends the whole hold. Above the hold, or not a whole number of 1 or more, is `bad_input`. The same
+ * `credits` again is a replay (ok, nothing to write); other `credits` for a booking a confirm settled is `booking_conflict`.
+ */
+export type ConfirmBookingInput = SettleBookingInput & { credits?: number };
 
 /**
  * `rowChanges` is one write for the subject (the engine's rows and the grants row under one revision), null when the call
