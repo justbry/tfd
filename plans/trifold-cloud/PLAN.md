@@ -28,7 +28,7 @@ until the launch gate (section 10). The test's timeouts allow for the 5-minute v
 
 | Host | Runs | Project |
 |---|---|---|
-| `books.trifold.app` | Marketing site (live), docs at `/docs`; `trifold.app` serves it too until the tallytribe app takes that host, `www` 301s to `books` | Pages `tfd-ledger` (`apps/trifold-site`) behind Worker `trifold-apex` (`apps/trifold-apex`) |
+| `books.trifold.app` | Marketing site (live), docs at `/docs`; `trifold.app` serves it too until the tallytribe app takes that host, `www` 301s to `trifold.app` | Pages `tfd-ledger` (`apps/trifold-site`) behind Worker `trifold-apex` (`apps/trifold-apex`) |
 | `ledger.trifold.app` | Product UI and its session API | Worker `trifold-cloud` (`apps/trifold-cloud`) |
 | `api.trifold.app` | `/v1` (keys), `/public/v1` (no auth, CORS), `/webhooks/*` | Same Worker, routed by `Host` |
 | `verify.trifold.app` | Receipt verifier, `/.well-known/trifold-keys.json` | Worker `trifold-verify` (`apps/trifold-verify`), static assets only. Until M1 promotes it, `trifold-apex` 302s this host to `trifold.app/verify` |

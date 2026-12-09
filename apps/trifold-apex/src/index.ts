@@ -37,8 +37,8 @@ const DROPPED_REQUEST_HEADERS = [
  * Plain http on any host: 301 to https, before anything else (verify.<apex> keeps its host, so its own 302 still
  * decides where it goes, and the legacy apex keeps its host). POST /api/early-access on a served host: the early-access
  * form, sent on by email, taken only from that host's own origin. verify host: 302 to the site's /verify on the apex,
- * for now. Any other host (www, say): 301 to the same path on the apex. The apex and the legacy apex: the same request
- * against the Pages origin, answered as is (status, headers and body), with redirects passed back to the browser
+ * for now. Any other host (www, say): 301 to the same path on the legacy apex while it is served, else the apex. The
+ * apex and the legacy apex: the same request against the Pages origin, answered as is (status, headers and body), with redirects passed back to the browser
  * rather than followed, and any redirect to the origin's own host rewritten to https on the host that was asked.
  */
 export const handle = async (
@@ -49,9 +49,11 @@ export const handle = async (
 ): Promise<Response> => {
 	const url = new URL(request.url);
 	const served = url.hostname === env.APEX || url.hostname === env.LEGACY_APEX;
+	// www and any other host land where they always have: the legacy apex while it is served, then the apex.
+	const fallback = env.LEGACY_APEX ?? env.APEX;
 	if (url.protocol === "http:") {
 		const host =
-			served || url.hostname === env.VERIFY ? url.hostname : env.APEX;
+			served || url.hostname === env.VERIFY ? url.hostname : fallback;
 		return Response.redirect(
 			`https://${host}${url.pathname}${url.search}`,
 			301,
@@ -77,7 +79,7 @@ export const handle = async (
 	}
 	if (!served) {
 		return Response.redirect(
-			`https://${env.APEX}${url.pathname}${url.search}`,
+			`https://${fallback}${url.pathname}${url.search}`,
 			301,
 		);
 	}

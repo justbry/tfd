@@ -19,14 +19,14 @@ const recorder = (answer: (request: Request) => Response) => {
 };
 
 describe("books.trifold.app", () => {
-	test("www redirects to the apex, keeping path and query", async () => {
+	test("www redirects to the legacy apex while it is served, keeping path and query", async () => {
 		const response = await handle(
 			new Request("https://www.trifold.app/pricing?x=1"),
 			env,
 		);
 		expect(response.status).toBe(301);
 		expect(response.headers.get("location")).toBe(
-			"https://books.trifold.app/pricing?x=1",
+			"https://trifold.app/pricing?x=1",
 		);
 	});
 
@@ -187,6 +187,16 @@ describe("trifold.app, until it is handed over", () => {
 		expect((await post("https://books.trifold.app")).status).toBe(403);
 	});
 
+	test("without LEGACY_APEX, www redirects to the apex", async () => {
+		const response = await handle(
+			new Request("https://www.trifold.app/pricing"),
+			{ ...env, LEGACY_APEX: undefined },
+		);
+		expect(response.headers.get("location")).toBe(
+			"https://books.trifold.app/pricing",
+		);
+	});
+
 	test("without LEGACY_APEX it redirects to the apex like any other host", async () => {
 		const response = await handle(
 			new Request("https://trifold.app/pricing?x=1"),
@@ -237,7 +247,7 @@ describe("plain http", () => {
 			"https://books.trifold.app/pricing?x=1",
 		],
 		["http://trifold.app/pricing?x=1", "https://trifold.app/pricing?x=1"],
-		["http://www.trifold.app/about", "https://books.trifold.app/about"],
+		["http://www.trifold.app/about", "https://trifold.app/about"],
 		["http://verify.trifold.app/?r=abc", "https://verify.trifold.app/?r=abc"],
 		[
 			"http://books.trifold.app/api/early-access",
