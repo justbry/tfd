@@ -6,6 +6,7 @@ const env = {
 	LEGACY_APEX: "trifold.app",
 	MAIL_DOMAIN: "trifold.app",
 	ORIGIN: "tfd-ledger.pages.dev",
+	VERIFY: "verify.trifold.app",
 };
 
 const recorder = (answer: (request: Request) => Response) => {
@@ -18,7 +19,7 @@ const recorder = (answer: (request: Request) => Response) => {
 };
 
 describe("books.trifold.app", () => {
-	test("an unserved host redirects to the apex, keeping path and query", async () => {
+	test("www redirects to the apex, keeping path and query", async () => {
 		const response = await handle(
 			new Request("https://www.trifold.app/pricing?x=1"),
 			env,
@@ -198,6 +199,37 @@ describe("trifold.app, until it is handed over", () => {
 	});
 });
 
+describe("verify.trifold.app", () => {
+	test("points at the site's verifier with a temporary redirect, keeping a receipt link's query", async () => {
+		const response = await handle(
+			new Request("https://verify.trifold.app/?r=eyJyZWNlaXB0Ijp7fX0"),
+			env,
+		);
+		expect(response.status).toBe(302);
+		expect(response.headers.get("location")).toBe(
+			"https://books.trifold.app/verify?r=eyJyZWNlaXB0Ijp7fX0",
+		);
+	});
+
+	test("any path lands on the verifier", async () => {
+		const response = await handle(
+			new Request("https://verify.trifold.app/check"),
+			env,
+		);
+		expect(response.headers.get("location")).toBe(
+			"https://books.trifold.app/verify",
+		);
+	});
+
+	test("has no keys file yet", async () => {
+		const response = await handle(
+			new Request("https://verify.trifold.app/.well-known/trifold-keys.json"),
+			env,
+		);
+		expect(response.status).toBe(404);
+	});
+});
+
 describe("plain http", () => {
 	for (const [from, to] of [
 		[
@@ -206,6 +238,7 @@ describe("plain http", () => {
 		],
 		["http://trifold.app/pricing?x=1", "https://trifold.app/pricing?x=1"],
 		["http://www.trifold.app/about", "https://books.trifold.app/about"],
+		["http://verify.trifold.app/?r=abc", "https://verify.trifold.app/?r=abc"],
 		[
 			"http://books.trifold.app/api/early-access",
 			"https://books.trifold.app/api/early-access",

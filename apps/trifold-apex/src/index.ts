@@ -12,6 +12,8 @@ export type ApexEnv = {
 	MAIL_DOMAIN: string;
 	/** The Pages production host the apex serves, e.g. tfd-ledger.pages.dev. */
 	ORIGIN: string;
+	/** The receipt verifier's host, e.g. verify.trifold.app. Until its own app ships it points at the site's /verify. */
+	VERIFY: string;
 	/** The early-access form's destination: a verified Email Routing address, kept as a secret (not in this public repo). */
 	EARLY_ACCESS_TO?: string;
 	/** Per-IP limit on early-access posts (Workers Rate Limiting). */
@@ -32,9 +34,10 @@ const DROPPED_REQUEST_HEADERS = [
 ];
 
 /**
- * Plain http on any host: 301 to https, before anything else (a served host keeps its host). POST /api/early-access on
- * a served host: the early-access form, sent on by email, taken only from that host's own origin. Any other host: 301
- * to the same path on the apex. The apex and the legacy apex: the same request
+ * Plain http on any host: 301 to https, before anything else (verify.<apex> keeps its host, so its own 302 still
+ * decides where it goes, and the legacy apex keeps its host). POST /api/early-access on a served host: the early-access
+ * form, sent on by email, taken only from that host's own origin. verify host: 302 to the site's /verify on the apex,
+ * for now. Any other host (www, say): 301 to the same path on the apex. The apex and the legacy apex: the same request
  * against the Pages origin, answered as is (status, headers and body), with redirects passed back to the browser
  * rather than followed, and any redirect to the origin's own host rewritten to https on the host that was asked.
  */
@@ -47,11 +50,30 @@ export const handle = async (
 	const url = new URL(request.url);
 	const served = url.hostname === env.APEX || url.hostname === env.LEGACY_APEX;
 	if (url.protocol === "http:") {
-		const host = served ? url.hostname : env.APEX;
+		const host =
+			served || url.hostname === env.VERIFY ? url.hostname : env.APEX;
 		return Response.redirect(
 			`https://${host}${url.pathname}${url.search}`,
 			301,
 		);
+	}
+	if (url.hostname === env.VERIFY) {
+		// No production keys are published yet, so there is no keys file to serve.
+		if (url.pathname.startsWith("/.well-known/")) {
+			return new Response("Not found", {
+				status: 404,
+				headers: { "Cache-Control": "no-store" },
+			});
+		}
+		// 302, not 301: browsers cache a 301 for good, and this host gets its own verifier app (PLAN.md section 8). The
+		// query (`?r=<receipt>`) carries over, and a `#r=` fragment stays in the browser, which keeps it across the hop.
+		return new Response(null, {
+			status: 302,
+			headers: {
+				location: `https://${env.APEX}/verify${url.search}`,
+				"Cache-Control": "no-store",
+			},
+		});
 	}
 	if (!served) {
 		return Response.redirect(

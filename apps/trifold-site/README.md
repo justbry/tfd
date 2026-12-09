@@ -115,7 +115,7 @@ When it is unset, submitting opens the visitor's email app with the fields fille
 
 CI deploys it (`.github/workflows/trifold-site.yml`): every pull request gets a preview at
 `<branch>.tfd-ledger.pages.dev`, and every push to `dev` goes to production at https://books.trifold.app (also served
-at `trifold.app` until the tallytribe app takes it, and `tfd-ledger.pages.dev`; `SITE_ORIGIN` in
+at `trifold.app` until the tallytribe app takes it, `www.trifold.app` and `tfd-ledger.pages.dev`; `SITE_ORIGIN` in
 `src/lib/config.ts` sets the canonical). Setup, secrets and rollback are in
 `docs/ci-and-deploy.md`.
 

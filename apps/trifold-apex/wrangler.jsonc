@@ -1,9 +1,11 @@
-// books.trifold.app (the site's home) and trifold.app (its old host, until the tallytribe app takes it). A Worker custom
-// domain manages its own DNS record, which a Pages custom domain can't without DNS edit access on the zone. Both pass
-// every request through to the Pages production deploy (tfd-ledger.pages.dev, deployed by
-// .github/workflows/trifold-site.yml). POST /api/early-access on a served host sends the site's early-access form on as an email; its destination is the
+// books.trifold.app (the site's home), trifold.app (its old host, until the tallytribe app takes it), www.trifold.app
+// and verify.trifold.app. A Worker custom domain manages its own DNS record, which a Pages custom domain can't without
+// DNS edit access on the zone. books.trifold.app and trifold.app pass every request through to the Pages production
+// deploy (tfd-ledger.pages.dev, deployed by .github/workflows/trifold-site.yml); www redirects to books.trifold.app;
+// verify.trifold.app points at the site's /verify until the verifier app (apps/trifold-verify) is promoted there.
+// POST /api/early-access on a served host sends the site's early-access form on as an email; its destination is the
 // EARLY_ACCESS_TO secret (`wrangler secret put EARLY_ACCESS_TO`), a verified Email Routing address, so it stays out of
-// this public repo. Handing trifold.app over: drop LEGACY_APEX and the trifold.app route.
+// this public repo. Handing trifold.app over: drop LEGACY_APEX and the trifold.app and www.trifold.app routes.
 {
 	"name": "trifold-apex",
 	"main": "src/worker.ts",
@@ -12,7 +14,9 @@
 	"observability": { "enabled": true },
 	"routes": [
 		{ "pattern": "books.trifold.app", "custom_domain": true },
-		{ "pattern": "trifold.app", "custom_domain": true }
+		{ "pattern": "trifold.app", "custom_domain": true },
+		{ "pattern": "www.trifold.app", "custom_domain": true },
+		{ "pattern": "verify.trifold.app", "custom_domain": true }
 	],
 	// No destination_address: the binding may send to any verified Email Routing address, and the code sends only to
 	// EARLY_ACCESS_TO.
@@ -29,6 +33,7 @@
 		"APEX": "books.trifold.app",
 		"LEGACY_APEX": "trifold.app",
 		"MAIL_DOMAIN": "trifold.app",
-		"ORIGIN": "tfd-ledger.pages.dev"
+		"ORIGIN": "tfd-ledger.pages.dev",
+		"VERIFY": "verify.trifold.app"
 	}
 }
