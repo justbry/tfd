@@ -10,17 +10,16 @@ Decided 2026-11-07. `trifold.app` is the only brand domain; each host has one jo
 |---|---|---|
 | `books.trifold.app` | Marketing site, docs at `/docs` | Live. Worker `trifold-apex` (custom domain) passes each request through to the Pages production deploy (`tfd-ledger.pages.dev`) |
 | `trifold.app` | Reserved for the tallytribe app | Until it moves there, `trifold-apex` serves the site here too (`LEGACY_APEX`), canonical `books.trifold.app` |
-| `www.trifold.app` | 301 to the same path on `books.trifold.app` | Live (`trifold-apex`) until `trifold.app` is handed over |
 | `ledger.trifold.app` | The hosted product: sign-in, books, receipts, settings. Orgs by path (`/o/<slug>`), never a subdomain each | Planned |
 | `api.trifold.app` | Public API under `/v1`, Stripe webhooks | Planned |
-| `verify.trifold.app` | Receipt verifier and witness keys. Printed on receipts, so it never moves and carries no app code | For now a 302 to `https://books.trifold.app/verify`, keeping the query (`trifold-apex`), until the verifier app (`apps/trifold-verify`) is promoted there |
+| `books.trifold.app/verify` | Receipt verifier and witness keys. Printed on receipts, so the path never moves | Live: the site's `/verify` page. Decided 2026-12-09: no separate `verify.` host; Trifold uses `books.trifold.app` only |
 | `staging-ledger`, `staging-api`, `staging-verify` | Staging. Flat names: the free certificate covers one subdomain level only | Live: Workers `trifold-cloud` and `trifold-verify`, `--env staging`. `/healthz` on the first two |
 | `send.trifold.app` | Transactional email sender (SPF, DKIM, DMARC) | Planned; needs its email DNS records |
 | `hello@trifold.app`, `dmarc@trifold.app` | Contact address and DMARC reports, via Email Routing | Not routed yet |
 
 Every live host above is a Worker custom domain, which creates and manages its own DNS record, so none needed a
 credential that can edit DNS on the zone. `send.trifold.app` and Email Routing do need DNS records (SPF, DKIM, DMARC,
-MX). `trifold-apex` (serving `books`, the apex, `www` and `verify`) comes from PR #75 (`apps/trifold-apex`), the staging Workers
+MX). `trifold-apex` (serving `books` and the apex) comes from PR #75 (`apps/trifold-apex`), the staging Workers
 from PR #68 (`apps/trifold-cloud`, `apps/trifold-verify`); both were deployed by hand from their branches.
 
 `ledger.b4uni.com` and `ledger-staging.b4uni.com` stay B4 Uni's own install.
@@ -131,15 +130,15 @@ tfd-ledger > Settings > Builds & deployments > Production branch** should be `ma
 `trifold.app` is a zone in the same Cloudflare account. The site still deploys to the Pages project, but the public
 hosts are not Pages custom domains: those stayed pending because they need a CNAME, and neither Cloudflare credential
 here can edit DNS on the zone. Instead the Worker `trifold-apex` (`apps/trifold-apex`, PR #75) holds
-`books.trifold.app`, `trifold.app`, `www.trifold.app` and `verify.trifold.app` as Worker custom domains, which add their
-own DNS records and certificates. It passes `books` and apex requests through to `tfd-ledger.pages.dev`, redirects
-`www` with a 301 to `books` and `verify` with a 302 to `/verify` on `books`. Deploy it with Wrangler's own login
+`books.trifold.app` and `trifold.app` as Worker custom domains, which add their own DNS records and certificates. It
+passes their requests through to `tfd-ledger.pages.dev`. There is no `www` or `verify` host; the verifier is
+`books.trifold.app/verify`. Deploy it with Wrangler's own login
 (`bunx wrangler deploy` in `apps/trifold-apex`); it rarely changes. `SITE_ORIGIN` in
 `apps/trifold-site/src/lib/config.ts` makes `https://books.trifold.app` the canonical for every host.
 
-To hand `trifold.app` to the tallytribe app: remove `LEGACY_APEX` and the `trifold.app` and `www.trifold.app` routes
+To hand `trifold.app` to the tallytribe app: remove `LEGACY_APEX` and the `trifold.app` route
 from `apps/trifold-apex/wrangler.jsonc` and deploy it (Wrangler drops the custom domains it no longer lists), then
-attach those hosts to the new app.
+attach the host to the new app.
 
 ### 7. First run
 

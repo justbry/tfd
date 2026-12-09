@@ -28,10 +28,10 @@ until the launch gate (section 10). The test's timeouts allow for the 5-minute v
 
 | Host | Runs | Project |
 |---|---|---|
-| `books.trifold.app` | Marketing site (live), docs at `/docs`; `trifold.app` serves it too until the tallytribe app takes that host, `www` 301s to `books` | Pages `tfd-ledger` (`apps/trifold-site`) behind Worker `trifold-apex` (`apps/trifold-apex`) |
+| `books.trifold.app` | Marketing site (live), docs at `/docs`; `trifold.app` serves it too until the tallytribe app takes that host | Pages `tfd-ledger` (`apps/trifold-site`) behind Worker `trifold-apex` (`apps/trifold-apex`) |
 | `ledger.trifold.app` | Product UI and its session API | Worker `trifold-cloud` (`apps/trifold-cloud`) |
 | `api.trifold.app` | `/v1` (keys), `/public/v1` (no auth, CORS), `/webhooks/*` | Same Worker, routed by `Host` |
-| `verify.trifold.app` | Receipt verifier, `/.well-known/trifold-keys.json` | Worker `trifold-verify` (`apps/trifold-verify`), static assets only. Until M1 promotes it, `trifold-apex` 302s this host to `trifold.app/verify` |
+| `books.trifold.app/verify` | Receipt verifier, keys at `books.trifold.app/.well-known/trifold-keys.json` | The site's `/verify` (Pages `tfd-ledger`). No separate `verify.` host (decided 2026-12-09); `staging-verify` (Worker `trifold-verify`) stays the staging verifier |
 | `staging-ledger`, `staging-api`, `staging-verify` | Staging (live, deployed by hand from PR #68) | `--env staging`; separate D1, buckets and signing key |
 | `send.trifold.app` | Transactional email | Cloudflare Email Sending; needs its DNS records (SPF, DKIM, DMARC) |
 
@@ -50,7 +50,7 @@ Cookies are host-only (`__Host-tf_session` on `ledger.`); `api.` takes bearer ke
  Stripe Connect → /webhooks/stripe ─────────┤  inbox (accepted, not yet applied), refusals, counters
    (verify, 200, hand to OrgDO inbox)       ├─ alarm: apply inbox → ship → views → seals
                                             └─ R2 trifold-<env>-books: schools/<orgId>/…  (one bucket per env)
- verify.trifold.app (static) ── keys file (same origin) + api.trifold.app/public/v1 (seals, org directory)
+ books.trifold.app/verify (static) ── keys file (same origin) + api.trifold.app/public/v1 (seals, org directory)
 ```
 
 ### 3.1 The engine in a Durable Object
@@ -328,10 +328,10 @@ writes go to `trifold-cloud`. Path routing `/o/<slug>/<tab>`; hash links redirec
 onboarding (create org, connect Stripe, invite), receipts, seals, refusals, people and roles, API keys, plan and
 limits, export and delete. The B4 Uni build keeps its own data source.
 
-## 8. verify.trifold.app
+## 8. The verifier (books.trifold.app/verify)
 
 - `apps/trifold-verify`: a static Vite + Svelte build of the site's verifier (`VerifierFull`, `packages/verify`).
-- **Printed link form: `https://verify.trifold.app/#r=<base64url(JSON)>`**. The fragment never reaches a server. `?r=`
+- **Printed link form: `https://books.trifold.app/verify#r=<base64url(JSON)>`**. The fragment never reaches a server. `?r=`
   is still accepted (`packages/verify/src/link.ts`) **(owner: confirm)**.
 - The signature check runs in the browser against `/.well-known/trifold-keys.json` (same origin; every key ever used,
   never removed, `Access-Control-Allow-Origin: *`).
@@ -343,7 +343,7 @@ limits, export and delete. The B4 Uni build keeps its own data source.
 - **Copy**: "The receipt is checked in your browser. To check the seal, this page asks Trifold for the organization's
   public seal; the receipt itself is never sent." Result: "Signed by Trifold for Juniper School and unchanged since."
   It never says the payment happened, or anything about tax treatment.
-- `/public/v1` (seals, directory) answers with `Access-Control-Allow-Origin: https://verify.trifold.app` (and the
+- `/public/v1` (seals, directory) answers with `Access-Control-Allow-Origin: https://books.trifold.app` (and the
   staging host on staging), `GET` only.
 - Before org-name verification ships (M6) every org shows the unverified wording.
 - Phone first: one result, the checks, nothing else above the fold.
