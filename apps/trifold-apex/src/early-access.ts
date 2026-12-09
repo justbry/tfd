@@ -12,7 +12,7 @@ export type RateLimiter = {
 };
 
 export type EarlyAccessOptions = {
-	/** The only origin allowed to post, e.g. https://trifold.app. */
+	/** The only origin allowed to post, e.g. https://books.trifold.app. */
 	origin: string;
 	/** The From address, on a domain with Email Routing enabled. */
 	from: string;

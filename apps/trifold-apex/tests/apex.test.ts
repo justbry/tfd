@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { handle } from "../src/index";
 
 const env = {
-	APEX: "trifold.app",
+	APEX: "books.trifold.app",
+	LEGACY_APEX: "trifold.app",
+	MAIL_DOMAIN: "trifold.app",
 	ORIGIN: "tfd-ledger.pages.dev",
-	VERIFY: "verify.trifold.app",
 };
 
 const recorder = (answer: (request: Request) => Response) => {
@@ -16,15 +17,15 @@ const recorder = (answer: (request: Request) => Response) => {
 	return { seen, upstream };
 };
 
-describe("trifold.app", () => {
-	test("www redirects to the apex, keeping path and query", async () => {
+describe("books.trifold.app", () => {
+	test("an unserved host redirects to the apex, keeping path and query", async () => {
 		const response = await handle(
 			new Request("https://www.trifold.app/pricing?x=1"),
 			env,
 		);
 		expect(response.status).toBe(301);
 		expect(response.headers.get("location")).toBe(
-			"https://trifold.app/pricing?x=1",
+			"https://books.trifold.app/pricing?x=1",
 		);
 	});
 
@@ -36,7 +37,7 @@ describe("trifold.app", () => {
 				}),
 		);
 		const response = await handle(
-			new Request("https://trifold.app/how-it-works?ref=a"),
+			new Request("https://books.trifold.app/how-it-works?ref=a"),
 			env,
 			upstream,
 		);
@@ -56,7 +57,7 @@ describe("trifold.app", () => {
 				}),
 		);
 		const response = await handle(
-			new Request("https://trifold.app/nope"),
+			new Request("https://books.trifold.app/nope"),
 			env,
 			upstream,
 		);
@@ -75,13 +76,13 @@ describe("trifold.app", () => {
 				}),
 		);
 		const response = await handle(
-			new Request("https://trifold.app/pricing"),
+			new Request("https://books.trifold.app/pricing"),
 			env,
 			upstream,
 		);
 		expect(response.status).toBe(308);
 		expect(response.headers.get("location")).toBe(
-			"https://trifold.app/pricing/",
+			"https://books.trifold.app/pricing/",
 		);
 	});
 
@@ -94,11 +95,13 @@ describe("trifold.app", () => {
 				}),
 		);
 		const response = await handle(
-			new Request("https://trifold.app/x"),
+			new Request("https://books.trifold.app/x"),
 			env,
 			upstream,
 		);
-		expect(response.headers.get("location")).toBe("https://trifold.app/x/");
+		expect(response.headers.get("location")).toBe(
+			"https://books.trifold.app/x/",
+		);
 	});
 
 	test("a relative origin redirect resolves to the apex", async () => {
@@ -106,11 +109,13 @@ describe("trifold.app", () => {
 			() => new Response(null, { status: 308, headers: { location: "/for/" } }),
 		);
 		const response = await handle(
-			new Request("https://trifold.app/for"),
+			new Request("https://books.trifold.app/for"),
 			env,
 			upstream,
 		);
-		expect(response.headers.get("location")).toBe("https://trifold.app/for/");
+		expect(response.headers.get("location")).toBe(
+			"https://books.trifold.app/for/",
+		);
 	});
 
 	test("an origin redirect elsewhere is left alone", async () => {
@@ -122,7 +127,7 @@ describe("trifold.app", () => {
 				}),
 		);
 		const response = await handle(
-			new Request("https://trifold.app/gh"),
+			new Request("https://books.trifold.app/gh"),
 			env,
 			upstream,
 		);
@@ -134,7 +139,7 @@ describe("trifold.app", () => {
 	test("a form POST is forwarded with its body", async () => {
 		const { seen, upstream } = recorder(() => new Response("ok"));
 		await handle(
-			new Request("https://trifold.app/early-access", {
+			new Request("https://books.trifold.app/early-access", {
 				method: "POST",
 				body: "email=a%40b.c",
 			}),
@@ -146,43 +151,64 @@ describe("trifold.app", () => {
 	});
 });
 
-describe("verify.trifold.app", () => {
-	test("points at the site's verifier with a temporary redirect, keeping a receipt link's query", async () => {
-		const response = await handle(
-			new Request("https://verify.trifold.app/?r=eyJyZWNlaXB0Ijp7fX0"),
-			env,
+describe("trifold.app, until it is handed over", () => {
+	test("serves the site too, with origin redirects kept on its own host", async () => {
+		const { seen, upstream } = recorder(
+			() =>
+				new Response(null, {
+					status: 308,
+					headers: { location: "https://tfd-ledger.pages.dev/pricing/" },
+				}),
 		);
-		expect(response.status).toBe(302);
+		const response = await handle(
+			new Request("https://trifold.app/pricing"),
+			env,
+			upstream,
+		);
+		expect(seen[0]?.url).toBe("https://tfd-ledger.pages.dev/pricing");
 		expect(response.headers.get("location")).toBe(
-			"https://trifold.app/verify?r=eyJyZWNlaXB0Ijp7fX0",
+			"https://trifold.app/pricing/",
 		);
 	});
 
-	test("any path lands on the verifier", async () => {
-		const response = await handle(
-			new Request("https://verify.trifold.app/check"),
-			env,
-		);
-		expect(response.headers.get("location")).toBe("https://trifold.app/verify");
+	test("takes the early-access form from its own origin only", async () => {
+		const post = (origin: string) =>
+			handle(
+				new Request("https://trifold.app/api/early-access", {
+					method: "POST",
+					headers: { origin, "content-type": "application/json" },
+					body: "{}",
+				}),
+				env,
+			);
+		// 415 means the origin check passed and the body was then refused.
+		expect((await post("https://trifold.app")).status).toBe(415);
+		expect((await post("https://books.trifold.app")).status).toBe(403);
 	});
 
-	test("has no keys file yet", async () => {
+	test("without LEGACY_APEX it redirects to the apex like any other host", async () => {
 		const response = await handle(
-			new Request("https://verify.trifold.app/.well-known/trifold-keys.json"),
-			env,
+			new Request("https://trifold.app/pricing?x=1"),
+			{ ...env, LEGACY_APEX: undefined },
 		);
-		expect(response.status).toBe(404);
+		expect(response.status).toBe(301);
+		expect(response.headers.get("location")).toBe(
+			"https://books.trifold.app/pricing?x=1",
+		);
 	});
 });
 
 describe("plain http", () => {
 	for (const [from, to] of [
-		["http://trifold.app/pricing?x=1", "https://trifold.app/pricing?x=1"],
-		["http://www.trifold.app/about", "https://trifold.app/about"],
-		["http://verify.trifold.app/?r=abc", "https://verify.trifold.app/?r=abc"],
 		[
-			"http://trifold.app/api/early-access",
-			"https://trifold.app/api/early-access",
+			"http://books.trifold.app/pricing?x=1",
+			"https://books.trifold.app/pricing?x=1",
+		],
+		["http://trifold.app/pricing?x=1", "https://trifold.app/pricing?x=1"],
+		["http://www.trifold.app/about", "https://books.trifold.app/about"],
+		[
+			"http://books.trifold.app/api/early-access",
+			"https://books.trifold.app/api/early-access",
 		],
 	])
 		test(`${from} moves to https`, async () => {
@@ -195,7 +221,7 @@ describe("plain http", () => {
 });
 
 describe("POST /api/early-access", () => {
-	const ENDPOINT = "https://trifold.app/api/early-access";
+	const ENDPOINT = "https://books.trifold.app/api/early-access";
 	const TO = "owner@example.com";
 	const fields = {
 		name: "Ada Lovelace",
@@ -233,7 +259,7 @@ describe("POST /api/early-access", () => {
 				new Request(ENDPOINT, {
 					method: "POST",
 					headers: {
-						origin: "https://trifold.app",
+						origin: "https://books.trifold.app",
 						"content-type": "application/x-www-form-urlencoded",
 						"cf-connecting-ip": "203.0.113.7",
 						...headers,
@@ -293,7 +319,7 @@ describe("POST /api/early-access", () => {
 		const response = await handle(
 			new Request(ENDPOINT, {
 				method: "POST",
-				headers: { origin: "https://trifold.app" },
+				headers: { origin: "https://books.trifold.app" },
 				body: form,
 			}),
 			{ ...env, EARLY_ACCESS_TO: TO },
@@ -394,7 +420,7 @@ describe("POST /api/early-access", () => {
 			new Request(ENDPOINT, {
 				method: "POST",
 				headers: {
-					origin: "https://trifold.app",
+					origin: "https://books.trifold.app",
 					"content-type": "application/x-www-form-urlencoded",
 					"cf-connecting-ip": "198.51.100.42",
 				},
