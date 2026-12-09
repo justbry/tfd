@@ -10,7 +10,7 @@ Decided 2026-11-07. `trifold.app` is the only brand domain; each host has one jo
 |---|---|---|
 | `books.trifold.app` | Marketing site, docs at `/docs` | Live. Worker `trifold-apex` (custom domain) passes each request through to the Pages production deploy (`tfd-ledger.pages.dev`) |
 | `trifold.app` | Reserved for the tallytribe app | Until it moves there, `trifold-apex` serves the site here too (`LEGACY_APEX`), canonical `books.trifold.app` |
-| `www.trifold.app` | 301 to the same path on `trifold.app` | Live (`trifold-apex`) until `trifold.app` is handed over |
+| `www.trifold.app` | 301 to the same path on `books.trifold.app` | Live (`trifold-apex`) until `trifold.app` is handed over |
 | `ledger.trifold.app` | The hosted product: sign-in, books, receipts, settings. Orgs by path (`/o/<slug>`), never a subdomain each | Planned |
 | `api.trifold.app` | Public API under `/v1`, Stripe webhooks | Planned |
 | `verify.trifold.app` | Receipt verifier and witness keys. Printed on receipts, so it never moves and carries no app code | For now a 302 to `https://books.trifold.app/verify`, keeping the query (`trifold-apex`), until the verifier app (`apps/trifold-verify`) is promoted there |
@@ -133,12 +133,11 @@ hosts are not Pages custom domains: those stayed pending because they need a CNA
 here can edit DNS on the zone. Instead the Worker `trifold-apex` (`apps/trifold-apex`, PR #75) holds
 `books.trifold.app`, `trifold.app`, `www.trifold.app` and `verify.trifold.app` as Worker custom domains, which add their
 own DNS records and certificates. It passes `books` and apex requests through to `tfd-ledger.pages.dev`, redirects
-`www` with a 301 to `trifold.app` and `verify` with a 302 to `/verify` on `books`. Deploy it with Wrangler's own login
+`www` with a 301 to `books` and `verify` with a 302 to `/verify` on `books`. Deploy it with Wrangler's own login
 (`bunx wrangler deploy` in `apps/trifold-apex`); it rarely changes. `SITE_ORIGIN` in
 `apps/trifold-site/src/lib/config.ts` makes `https://books.trifold.app` the canonical for every host.
 
-To hand `trifold.app` to the tallytribe app (keep the `verify.trifold.app` route: receipt links carry it): remove
-`LEGACY_APEX` and the `trifold.app` and `www.trifold.app` routes
+To hand `trifold.app` to the tallytribe app: remove `LEGACY_APEX` and the `trifold.app` and `www.trifold.app` routes
 from `apps/trifold-apex/wrangler.jsonc` and deploy it (Wrangler drops the custom domains it no longer lists), then
 attach those hosts to the new app.
 

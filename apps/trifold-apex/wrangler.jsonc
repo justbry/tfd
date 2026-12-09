@@ -1,7 +1,7 @@
 // books.trifold.app (the site's home), trifold.app (its old host, until the tallytribe app takes it), www.trifold.app
 // and verify.trifold.app. A Worker custom domain manages its own DNS record, which a Pages custom domain can't without
 // DNS edit access on the zone. books.trifold.app and trifold.app pass every request through to the Pages production
-// deploy (tfd-ledger.pages.dev, deployed by .github/workflows/trifold-site.yml); www redirects to trifold.app (books.trifold.app once LEGACY_APEX is gone);
+// deploy (tfd-ledger.pages.dev, deployed by .github/workflows/trifold-site.yml); www redirects to books.trifold.app;
 // verify.trifold.app points at the site's /verify until the verifier app (apps/trifold-verify) is promoted there.
 // POST /api/early-access on a served host sends the site's early-access form on as an email; its destination is the
 // EARLY_ACCESS_TO secret (`wrangler secret put EARLY_ACCESS_TO`), a verified Email Routing address, so it stays out of

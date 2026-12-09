@@ -13,8 +13,7 @@ adds by hand).
 - `verify.trifold.app`: 302 to `https://books.trifold.app/verify`, keeping the query (`?r=<receipt>`); a `#r=` fragment stays
   in the browser across the hop. Temporary: the host gets its own verifier app (`apps/trifold-verify`, PLAN.md
   section 8). Its `/.well-known/` answers 404 until production keys exist.
-- `www.trifold.app` (and any other host): 301 to the same path on `trifold.app` while `LEGACY_APEX` is set, then on
-  `books.trifold.app`. `verify.trifold.app` stays after the handover: receipt links carry it.
+- `www.trifold.app` (and any other host): 301 to the same path on `books.trifold.app`.
 - Plain `http:` on any host: 301 to `https:` first (`books`, `trifold.app` and `verify` keep their host; the rest go to
   `books`).
 - `POST /api/early-access` on `books.trifold.app` or `trifold.app` (`src/early-access.ts`): the site's early-access
