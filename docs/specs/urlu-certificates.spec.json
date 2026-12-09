@@ -40,8 +40,8 @@
 			"id": "Q2",
 			"question": "Where does the issuer DID live?",
 			"options": [
-				"A did:web on URLU's own domain, with did:web:trifold.app:orgs:urlu as an alias",
-				"did:web:trifold.app:orgs:urlu only",
+				"A did:web on URLU's own domain, with did:web:books.trifold.app:orgs:urlu as an alias",
+				"did:web:books.trifold.app:orgs:urlu only",
 				"did:key (no hosting, no rotation)"
 			],
 			"default": 0,

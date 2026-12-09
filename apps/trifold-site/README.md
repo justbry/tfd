@@ -93,13 +93,14 @@ which reads the plans, prices and limits from Trifold's tfd catalog in `catalog/
 ## The early-access form
 
 `/early-access` is static. It posts the form to `PUBLIC_FORM_ENDPOINT`, set at build time; CI reads the repo
-variable, which is `https://trifold.app/api/early-access`:
+variable, which is `/api/early-access` (a path, so it posts to whichever host served the page):
 
 ```sh
-PUBLIC_FORM_ENDPOINT=https://trifold.app/api/early-access bun run build
+PUBLIC_FORM_ENDPOINT=/api/early-access bun run build
 ```
 
-That endpoint is the apex Worker (`apps/trifold-apex`): it takes the form only from `https://trifold.app`, checks it,
+That endpoint is the apex Worker (`apps/trifold-apex`): it takes the form only from the host that served the page
+(`https://books.trifold.app`, or `https://trifold.app` until that host is handed over), checks it,
 drops it if the hidden `website` field is filled, limits each IP to five posts a minute, and emails it to the owner
 through Cloudflare Email Routing, with Reply-To set to the submitter. Nothing is stored. If the send fails it answers
 503, and the page asks the visitor to email `CONTACT_EMAIL`. It is same-origin, so `connect-src`/`form-action` in
@@ -113,8 +114,9 @@ When it is unset, submitting opens the visitor's email app with the fields fille
 ## Deploy to Cloudflare Pages
 
 CI deploys it (`.github/workflows/trifold-site.yml`): every pull request gets a preview at
-`<branch>.tfd-ledger.pages.dev`, and every push to `dev` goes to production at https://trifold.app (also served at
-`www.trifold.app` and `tfd-ledger.pages.dev`; `SITE_ORIGIN` in `src/lib/config.ts` sets the canonical). Setup, secrets and rollback are in
+`<branch>.tfd-ledger.pages.dev`, and every push to `dev` goes to production at https://books.trifold.app (also served
+at `trifold.app` until the tallytribe app takes it, `www.trifold.app` and `tfd-ledger.pages.dev`; `SITE_ORIGIN` in
+`src/lib/config.ts` sets the canonical). Setup, secrets and rollback are in
 `docs/ci-and-deploy.md`.
 
 By hand, from this directory:

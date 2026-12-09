@@ -1,8 +1,9 @@
 /**
  * Site-wide constants. SITE_ORIGIN is the production domain: the canonical links, Open Graph URLs, sitemap.xml and
- * robots.txt all read it. www.trifold.app and tfd-ledger.pages.dev serve the same build and point their canonical here.
+ * robots.txt all read it. trifold.app (until the tallytribe app takes it), www.trifold.app and tfd-ledger.pages.dev serve
+ * the same build and point their canonical here.
  */
-export const SITE_ORIGIN = "https://trifold.app";
+export const SITE_ORIGIN = "https://books.trifold.app";
 export const SITE_NAME = "Trifold";
 export const DEFAULT_DESCRIPTION =
 	"Books that show their work. Every Stripe payment becomes a signed receipt your families can check, and every sealed month shows any later change.";

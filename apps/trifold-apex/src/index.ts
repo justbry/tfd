@@ -1,8 +1,15 @@
 import { earlyAccess, type Mailer, type RateLimiter } from "./early-access";
 
 export type ApexEnv = {
-	/** The canonical host, e.g. trifold.app. */
+	/** The canonical host, e.g. books.trifold.app. */
 	APEX: string;
+	/**
+	 * The site's old host, e.g. trifold.app, served the same as the apex until it is handed to another app. Unset: it is
+	 * one more host that redirects to the apex.
+	 */
+	LEGACY_APEX?: string;
+	/** The domain the early-access email is sent from, e.g. trifold.app (the zone onboarded for Email Routing). */
+	MAIL_DOMAIN: string;
 	/** The Pages production host the apex serves, e.g. tfd-ledger.pages.dev. */
 	ORIGIN: string;
 	/** The receipt verifier's host, e.g. verify.trifold.app. Until its own app ships it points at the site's /verify. */
@@ -28,10 +35,11 @@ const DROPPED_REQUEST_HEADERS = [
 
 /**
  * Plain http on any host: 301 to https, before anything else (verify.<apex> keeps its host, so its own 302 still
- * decides where it goes). POST /api/early-access on the apex: the early-access form, sent on by email.
- * verify.<apex>: 302 to the site's /verify, for now. www.<apex> and any other host: 301 to the same path on the apex.
- * The apex: the same request against the Pages origin, answered as is (status, headers and body), with redirects passed
- * back to the browser rather than followed, and any redirect to the origin's own host rewritten to https on the apex.
+ * decides where it goes, and the legacy apex keeps its host). POST /api/early-access on a served host: the early-access
+ * form, sent on by email, taken only from that host's own origin. verify host: 302 to the site's /verify on the apex,
+ * for now. Any other host (www, say): 301 to the same path on the apex. The apex and the legacy apex: the same request
+ * against the Pages origin, answered as is (status, headers and body), with redirects passed back to the browser
+ * rather than followed, and any redirect to the origin's own host rewritten to https on the host that was asked.
  */
 export const handle = async (
 	request: Request,
@@ -40,8 +48,10 @@ export const handle = async (
 	mailer?: Mailer,
 ): Promise<Response> => {
 	const url = new URL(request.url);
+	const served = url.hostname === env.APEX || url.hostname === env.LEGACY_APEX;
 	if (url.protocol === "http:") {
-		const host = url.hostname === env.VERIFY ? env.VERIFY : env.APEX;
+		const host =
+			served || url.hostname === env.VERIFY ? url.hostname : env.APEX;
 		return Response.redirect(
 			`https://${host}${url.pathname}${url.search}`,
 			301,
@@ -65,7 +75,7 @@ export const handle = async (
 			},
 		});
 	}
-	if (url.hostname !== env.APEX) {
+	if (!served) {
 		return Response.redirect(
 			`https://${env.APEX}${url.pathname}${url.search}`,
 			301,
@@ -73,8 +83,8 @@ export const handle = async (
 	}
 	if (url.pathname === EARLY_ACCESS_PATH)
 		return earlyAccess(request, {
-			origin: `https://${env.APEX}`,
-			from: `early-access@${env.APEX}`,
+			origin: `https://${url.hostname}`,
+			from: `early-access@${env.MAIL_DOMAIN}`,
 			to: env.EARLY_ACCESS_TO,
 			mailer,
 			limiter: env.EARLY_ACCESS_LIMIT,
@@ -95,7 +105,7 @@ export const handle = async (
 	const rewritten = new URL(location, target);
 	if (rewritten.hostname !== env.ORIGIN) return response;
 	rewritten.protocol = "https:";
-	rewritten.hostname = env.APEX;
+	rewritten.hostname = url.hostname;
 	const out = new Response(response.body, response);
 	out.headers.set("location", rewritten.toString());
 	return out;
