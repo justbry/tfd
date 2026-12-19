@@ -12,7 +12,7 @@ Newest first. The version history before 0.3.0 and what a caller has to change f
 
 ## 0.12.1
 
-**Release 0.12.1**: the validators are precompiled; no runtime code generation, safe on Cloudflare Workers; no behaviour change. Record (tag, commit, tarball URL, sha256, sha512) is added when it is published. What a caller changes (nothing) is in `UPGRADING.md`, "Moving to 0.12.1 from 0.12.0".
+**Release 0.12.1**: the validators are precompiled; no runtime code generation, safe on Cloudflare Workers; no behaviour change. Tag `tfd-v0.12.1` at `6f485d4c63f7afdf3221ccbb5398c5823b3a4cc8` (2026-12-19; the merge of #118 on `dev`). Release `https://github.com/justbry/atm/releases/tag/tfd-v0.12.1` (published to `justbry/atm`, only the tag pushed there; `release --ci`, bun 1.4.4, run 50516740938). Tarball `https://github.com/justbry/atm/releases/download/tfd-v0.12.1/tfd-0.12.1.tgz` (966939 bytes), sha256 `99979640b942eabea470aa216e9875c815751c344a05e864e913acd0127b832b`, sha512 `sha512-+VlAw75tfh8Glo7p8W3a31UARl9DfSXXXRFRsD7EHSPe3EFyK+uCd4BmxknrI+KwJl2x8q1SbSGY+7mP+3bpag==` (what a `bun.lock` pinning it records), checked by downloading the published asset: no `new Function(` in `dist/index.js` or `dist/worker.js`, `validateMenu` runs in plain Bun. What a caller changes (nothing) is in `UPGRADING.md`, "Moving to 0.12.1 from 0.12.0".
 
 | PR | What |
 |---|---|
