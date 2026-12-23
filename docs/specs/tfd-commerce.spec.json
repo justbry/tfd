@@ -1,7 +1,7 @@
 {
 	"title": "tfd commerce: the tfd/commerce library and the tfd catalog CLI",
 	"ui": false,
-	"revision": 2,
+	"revision": 3,
 	"status": "draft",
 	"approvedRevision": null,
 	"revisions": [
@@ -14,6 +14,11 @@
 			"rev": 2,
 			"at": "2026-12-23T18:00:00Z",
 			"summary": "Owner answers Q1-Q3 for a simple, secure design: two keys per Space (runtime key with no catalog write; publish key held only by the owner), publish and adopt only by the owner at a terminal with no --yes, keys only from environment variables (key files dropped), and tfd/commerce Apache-2.0 under src/commerce/** with no FSL imports (new R-21, AC-17, AC-18). Commerce no longer builds on stripe-menu.ts, menu.ts, adopt.ts or policy.ts: their import closure reaches the FSL ledger and the balance engine."
+		},
+		{
+			"rev": 3,
+			"at": "2026-12-23T20:00:00Z",
+			"summary": "Owner: \"use tf_books_ and tf_space_ lookup keys\". One prefix per catalog (heno_, hbt_, tf_books_, tf_space_), two-segment prefixes allowed, b4u_ reserved for B4 Uni school billing, no key with another catalog's prefix, no overlapping prefixes; objects stamped tfd_prefix; new keys carry amount and currency. Fixtures: tf -> tf_space with amounts, new tf_books. New R-22 (lookupKeyOf prefix parameter is a separate PR) and AC-19."
 		}
 	],
 	"clarity": {
@@ -106,6 +111,11 @@
 			"id": "A7",
 			"text": "Every file in packages/atm's history has the owner as its only human author, so the owner can relicense any of it; checked for the 45 files in the closure of stripe-menu.ts, menu.ts, adopt.ts and policy.ts.",
 			"status": "accepted"
+		},
+		{
+			"id": "A8",
+			"text": "Trifold Books has its own Space (placeholder id trifold-books, books.trifold.app); if it shares the trifold Space instead, tfd_prefix still keeps the two catalogs apart.",
+			"status": "open"
 		}
 	],
 	"scope": [
@@ -121,7 +131,7 @@
 		},
 		{
 			"id": "S3",
-			"text": "Example catalogs for heno_, hbt_ and tf_ with placeholder prices",
+			"text": "Example catalogs for heno_, hbt_, tf_space_ and tf_books_ with placeholder prices",
 			"in": true
 		},
 		{
@@ -163,6 +173,11 @@
 			"id": "S11",
 			"text": "Apache-2.0 licence map for src/commerce/** (REUSE.toml, LICENSING.md, AGENTS.md)",
 			"in": true
+		},
+		{
+			"id": "S12",
+			"text": "Making lookupKeyOf's prefix a parameter (default b4u): separate PR, branch t3/books-no-discount-stacking",
+			"in": false
 		}
 	],
 	"rules": [
@@ -172,11 +187,11 @@
 		},
 		{
 			"id": "R-2",
-			"text": "Prefix. `prefix` matches `^[a-z][a-z0-9]{1,7}$` (no underscore). Every item `lookupKey` and coupon `id` starts with `<prefix>_`. `giftItems` and every coupon's `appliesTo` name grants and lookup keys in the same catalog. (Card R-22)"
+			"text": "Prefix: one per catalog (r3). `prefix` is one or two segments of lowercase letters and digits joined by `_`, each 2–8 characters (`^[a-z][a-z0-9]{1,7}(_[a-z][a-z0-9]{1,7})?$`): `heno`, `hbt`, `tf_space`, `tf_books`. Every item `lookupKey` and coupon `id` starts with `<prefix>_`. A key may never carry another catalog's prefix: `tfd catalog check` and `planCatalog` refuse a key that starts with a known prefix other than the catalog's own (`foreign_prefix`), where known prefixes are the reserved list plus every `metadata.tfd_prefix` on the account. `b4u` is reserved for B4 Uni's school billing (buzz-school, which keeps today's `b4u_<school>_…` keys): no catalog may use it or a prefix that starts with `b4u_`. Two prefixes may not overlap at a segment boundary: `tf` is refused while `tf_space` or `tf_books` exists, and the reverse (`prefix_overlap`). `giftItems` and every coupon's `appliesTo` name grants and lookup keys in the same catalog. (Card R-22)"
 		},
 		{
 			"id": "R-3",
-			"text": "Ownership. A Stripe object belongs to Space *S* with prefix *P* only when its key (price `lookup_key`, coupon `id`, or `metadata.tfd_key` on products, promotion codes and portal configurations) starts with `P_` and `metadata.space_id = S`. Any object with `metadata.b4u_key` (buzz-school's school billing) is foreign to every Space. Foreign objects are read only, to spot conflicts. (Card R-22, AC-20)"
+			"text": "Ownership. A Stripe object belongs to the catalog with prefix *P* of Space *S* only when its key (price `lookup_key`, coupon `id`, or `metadata.tfd_key` on products, promotion codes and portal configurations) starts with `P_`, `metadata.space_id = S` and `metadata.tfd_prefix = P`. So two catalogs of one Space (`tf_space` and `tf_books`) never touch each other either. Any object with `metadata.b4u_key` (buzz-school's school billing) is foreign to every catalog. Foreign objects are read only, to spot conflicts. (Card R-22, AC-20)"
 		},
 		{
 			"id": "R-4",
@@ -184,11 +199,11 @@
 		},
 		{
 			"id": "R-5",
-			"text": "Prices never change in place. A changed amount, currency or interval on an existing lookup key is a new price created with `transfer_lookup_key=true`, and the old price is archived. Existing subscribers keep the old price. A changed name or grants is a product update. An item dropped from the catalog archives its prices and then its product. Nothing is ever deleted."
+			"text": "Prices never change in place; new keys carry the amount (r3). A new catalog's price keys end with the amount and currency (`tf_space_monthly_800_usd`), and `check` fails when that suffix disagrees with the item's `amount` or `currency` (`key_amount_mismatch`). A changed amount is therefore a new key: the new price is created and the old one archived; existing subscribers keep the old price. Keys adopted without that suffix (Heirbloom's live `hbt_seed`) keep their key: a changed amount there is a new price created with `transfer_lookup_key=true`, and the old price is archived. A changed name or grants is a product update. An item dropped from the catalog archives its prices and then its product. Nothing is ever deleted."
 		},
 		{
 			"id": "R-6",
-			"text": "`applyPlan(plan, stripe, {spaceId})` is idempotent and refuses before it writes. It refuses the whole plan, with no write, when any update or archive targets an object without the Space's prefix or `metadata.space_id`, when `plan.conflicts` is not empty, or when a fresh read gives a different `stateHash` (the account moved since the diff). Each op re-reads its target and re-checks ownership just before writing. Each write carries a deterministic idempotency key `tfd:<spaceId>:<op>:<digest>`. Every created object is stamped `metadata.space_id`, `metadata.tfd_key` and `metadata.tfd_origin=created`. On an error it stops and returns the ops applied so far; running it again finishes the rest. After a successful apply, `planCatalog` on the new state is empty. (Card R-22, AC-20, AC-24)"
+			"text": "`applyPlan(plan, stripe, {spaceId})` is idempotent and refuses before it writes. It refuses the whole plan, with no write, when any update or archive targets an object without the Space's prefix or `metadata.space_id`, when `plan.conflicts` is not empty, or when a fresh read gives a different `stateHash` (the account moved since the diff). Each op re-reads its target and re-checks ownership just before writing. Each write carries a deterministic idempotency key `tfd:<spaceId>:<op>:<digest>`. Every created object is stamped `metadata.space_id`, `metadata.tfd_prefix`, `metadata.tfd_key` and `metadata.tfd_origin=created`. On an error it stops and returns the ops applied so far; running it again finishes the rest. After a successful apply, `planCatalog` on the new state is empty. (Card R-22, AC-20, AC-24)"
 		},
 		{
 			"id": "R-7",
@@ -196,7 +211,7 @@
 		},
 		{
 			"id": "R-8",
-			"text": "`adopt(catalog, stripeState, {spaceId})` matches by exact price `lookup_key` and coupon `id` only (products through their adopted prices, promotion codes through their adopted coupon). For each match with no `metadata.space_id` it plans a metadata-only update: `space_id`, `tfd_key`, `tfd_origin=adopted`. It refuses an object whose `space_id` names another Space, and reports, without adopting, one whose amount, currency, interval or discount differs from the catalog. It never creates, recreates or archives. Applied with `applyPlan`. (Card §2.4 step 2; R-22)"
+			"text": "`adopt(catalog, stripeState, {spaceId})` matches by exact price `lookup_key` and coupon `id` only (products through their adopted prices, promotion codes through their adopted coupon). For each match with no `metadata.space_id` it plans a metadata-only update: `space_id`, `tfd_prefix`, `tfd_key`, `tfd_origin=adopted`. It refuses an object whose `space_id` names another Space, and reports, without adopting, one whose amount, currency, interval or discount differs from the catalog. It never creates, recreates or archives. Applied with `applyPlan`. (Card §2.4 step 2; R-22)"
 		},
 		{
 			"id": "R-9",
@@ -240,15 +255,19 @@
 		},
 		{
 			"id": "R-19",
-			"text": "Two Spaces on one account never touch each other. `planCatalog`, `applyPlan`, `adopt`, `reconcile` and `reduceCommerce` all go through R-3. A lookup key or coupon id this catalog wants that another Space's object already holds is a `lookup_key_taken` conflict, and one held by an unstamped object with this prefix is `adopt_first`; publish refuses both. An owned object of another `space_id` with the same prefix is a `prefix_taken` conflict. Reads see the whole account (Stripe cannot scope a key to objects), so the filter, not the key, is the guard. (Card R-22, AC-20)"
+			"text": "Two Spaces, or two catalogs, on one account never touch each other. `planCatalog`, `applyPlan`, `adopt`, `reconcile` and `reduceCommerce` all go through R-3. A lookup key or coupon id this catalog wants that another catalog's object already holds is a `lookup_key_taken` conflict, and one held by an unstamped object with this prefix is `adopt_first`; publish refuses both. An owned object of another `space_id` with the same `tfd_prefix` is a `prefix_taken` conflict, and a prefix that overlaps another on the account (R-2) is `prefix_overlap`. Reads see the whole account (Stripe cannot scope a key to objects), so the filter, not the key, is the guard. (Card R-22, AC-20)"
 		},
 		{
 			"id": "R-20",
-			"text": "Fixtures. Three example catalogs, `heno`, `hbt` and `tf`, each a v3 site export with `\"confirmed\": false` and every amount marked as a placeholder. `tf` follows trifold-offers R-4: `tf_space_monthly`, `tf_space_annual`, `tf_space_founding_annual` and `tf_shop_monthly`, with the founding offer as its own price, not a forever coupon. They live in `docs/specs/tfd-commerce.fixtures/` now and move to `packages/atm/fixtures/commerce/` when the code is built."
+			"text": "Fixtures. Four example catalogs, each a v3 site export with `\"confirmed\": false` and every amount marked as a placeholder: `heno` (`heno_`), `hbt` (`hbt_`, Heirbloom's adopted keys, no amount suffix), `tf_space` (Trifold Spaces) and `tf_books` (Trifold Books). The Trifold keys carry the amount (r3): `tf_space_monthly_800_usd`, `tf_space_annual_8000_usd`, `tf_space_founding_annual_6000_usd`, `tf_space_shop_monthly_1500_usd`; `tf_books_starter_monthly_1900_usd`, `tf_books_audited_monthly_14900_usd`. The founding offer is its own price, not a forever coupon (trifold-offers R-4). They live in `docs/specs/tfd-commerce.fixtures/` now and move to `packages/atm/fixtures/commerce/` when the code is built."
 		},
 		{
 			"id": "R-21",
 			"text": "`tfd/commerce` is Apache-2.0 (Q3, owner 2026-12-23). Everything under `packages/atm/src/commerce/` is Apache-2.0: each file carries `SPDX-License-Identifier: Apache-2.0`, and `packages/atm/REUSE.toml` licenses `src/commerce/` as Apache-2.0 (declared in r2, before the code exists). The commerce entry and every file it imports, directly or through other files, are Apache-2.0. It imports no FSL file: nothing from tfd's own `src/billing/`, `src/ledger/` (except the Apache-2.0 files `LICENSING.md` lists), `src/handler/`, `src/engine.ts` or `src/types.ts`. By design it also imports no balance engine (`@autumn/balance-engine` is Apache-2.0, but R-11 and R-12 keep it out). Commerce does not reuse `stripe-menu.ts`, `menu.ts`, `adopt.ts` or `policy.ts`: their import closure reaches tfd's FSL ledger and, through `adopt.ts`, the balance engine (see the licence note below). The few small pieces commerce needs (form encoding for Stripe, an idempotency digest, the op shapes) are written fresh in `src/commerce/`. A test walks the import graph from `src/commerce/index.ts` and fails on any repo file that `REUSE.toml` does not license Apache-2.0. Third-party packages keep their own licences."
+		},
+		{
+			"id": "R-22",
+			"text": "`lookupKeyOf` stays school billing's (r3). `tfd/commerce` never calls `lookupKeyOf`: catalog keys come from the export. A separate tfd PR (branch `t3/books-no-discount-stacking`) makes `lookupKeyOf`'s prefix a parameter that defaults to `b4u`, so buzz-school's keys are unchanged; this spec does not change that code."
 		}
 	],
 	"acceptance": [
@@ -262,7 +281,7 @@
 		},
 		{
 			"id": "AC-3",
-			"text": "Changing an item's amount plans one price create with `transfer_lookup_key=true` and one archive of the old price. No op deletes anything."
+			"text": "Changing the amount of an item whose key carries the amount plans a create under the new key and an archive of the old price; on an adopted key without the suffix it plans a create with `transfer_lookup_key=true` and an archive. `check` fails `key_amount_mismatch` when a key's amount or currency suffix disagrees with the item. No op deletes anything."
 		},
 		{
 			"id": "AC-4",
@@ -314,7 +333,7 @@
 		},
 		{
 			"id": "AC-16",
-			"text": "The `tf` fixture's founding offer is the price `tf_space_founding_annual`; no coupon in it has `duration: \"forever\"`."
+			"text": "The `tf_space` fixture's founding offer is the price `tf_space_founding_annual_6000_usd`; no coupon in either Trifold fixture has `duration: \"forever\"`; every Trifold key ends with its amount and currency."
 		},
 		{
 			"id": "AC-17",
@@ -323,6 +342,10 @@
 		{
 			"id": "AC-18",
 			"text": "A fake Stripe client with the runtime key's permissions (it refuses catalog writes) can run `checkoutParams`, a portal session and `diff`, and every catalog write in `applyPlan` fails with it."
+		},
+		{
+			"id": "AC-19",
+			"text": "`tfd catalog check` fails `foreign_prefix` for a `tf_books_…` key in the `tf_space` catalog (and the reverse), fails for any catalog with prefix `b4u` or `b4u_…`, and fails `prefix_overlap` for a `tf` catalog on an account holding `tfd_prefix=tf_space` objects. A `tf_space` plan never touches an object stamped `tfd_prefix=tf_books`, even within the same Space."
 		}
 	],
 	"risks": [

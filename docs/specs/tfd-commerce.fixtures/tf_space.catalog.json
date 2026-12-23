@@ -4,13 +4,13 @@
 	"origin": "https://trifold.app",
 	"promos": [],
 	"catalog": {
-		"prefix": "tf",
+		"prefix": "tf_space",
 		"currency": "usd",
 		"menuVersion": 1,
 		"confirmed": false,
 		"items": [
 			{
-				"lookupKey": "tf_space_monthly",
+				"lookupKey": "tf_space_monthly_800_usd",
 				"kind": "subscription",
 				"interval": "month",
 				"amount": 800,
@@ -18,7 +18,7 @@
 				"grants": ["space:active"]
 			},
 			{
-				"lookupKey": "tf_space_annual",
+				"lookupKey": "tf_space_annual_8000_usd",
 				"kind": "subscription",
 				"interval": "year",
 				"amount": 8000,
@@ -26,7 +26,7 @@
 				"grants": ["space:active"]
 			},
 			{
-				"lookupKey": "tf_space_founding_annual",
+				"lookupKey": "tf_space_founding_annual_6000_usd",
 				"kind": "subscription",
 				"interval": "year",
 				"amount": 6000,
@@ -34,7 +34,7 @@
 				"grants": ["space:active", "badge:founding"]
 			},
 			{
-				"lookupKey": "tf_shop_monthly",
+				"lookupKey": "tf_space_shop_monthly_1500_usd",
 				"kind": "subscription",
 				"interval": "month",
 				"amount": 1500,
