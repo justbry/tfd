@@ -12,6 +12,7 @@ import { HIDDEN_FROM_SEARCH, HIDDEN_ROBOTS } from "../src/lib/config";
 const ROBOTS_META = /<meta name="robots" content="([^"]*)"/g;
 /** The demo orgs' dashboards are static files, not pages: they carry their own noindex meta. */
 const STATIC_DEMOS = "demo/";
+const DETACHED_ROBOTS = /^\s*!\s*X-Robots-Tag/im;
 
 const htmlFiles = (dir: string): string[] =>
 	readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -62,10 +63,13 @@ describe("hidden from search engines", () => {
 		for (const file of [
 			join(BUILD, "..", "static", "_headers"),
 			join(BUILD, "_headers"),
-		])
+		]) {
 			expect(headersFor(file, "/*")).toContain(
 				`X-Robots-Tag: ${HIDDEN_ROBOTS}`,
 			);
+			// A `! X-Robots-Tag` line in a later rule would take the header off its paths.
+			expect(readFileSync(file, "utf8")).not.toMatch(DETACHED_ROBOTS);
+		}
 	});
 
 	test("robots.txt allows crawling, so crawlers see the noindex, and names no sitemap", () => {
