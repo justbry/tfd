@@ -28,7 +28,7 @@
 		{
 			"rev": 5,
 			"at": "2026-12-23T22:00:00Z",
-			"summary": "Owner: stable lookup keys. R-5 is one rule for every catalog (transfer_lookup_key, archive old price); fixtures drop amounts from keys; tf_shop_monthly -> tf_space_shop_monthly; R-22 explains why lookupKeyOf (school menus, Books in test mode) keeps amounts; trifold-offers R-4 updated."
+			"summary": "Owner: stable lookup keys. R-5 is one rule for every catalog (transfer_lookup_key, archive old price); fixtures drop amounts from keys; tf_shop_monthly -> tf_space_shop_monthly; R-22 explains why lookupKeyOf (school menus, Books in test mode) keeps amounts; trifold-offers R-4 updated. Review fixes: check is offline (missing_prefix, reserved b4u) while foreign_prefix and prefix_overlap come from the account in planCatalog; runtime key reads portal configurations; commerce imports nothing from src/ledger/; tfd_prefix in the ownership diagram, R-6 and AC-4; closure arrows corrected; card spec path now justbry/press."
 		}
 	],
 	"clarity": {
@@ -41,10 +41,6 @@
 			{
 				"section": "Risks",
 				"why": "schema ownership between tfd and @trifold/sdk is a mitigation, not a decision"
-			},
-			{
-				"section": "Out of scope",
-				"why": "the card (§2.1 Publish button, §2.2 key scope) still needs updating to match r2"
 			}
 		]
 	},
@@ -197,7 +193,7 @@
 		},
 		{
 			"id": "R-2",
-			"text": "Prefix: one per catalog (r3). `prefix` is one or two segments of lowercase letters and digits joined by `_`, each 2–8 characters (`^[a-z][a-z0-9]{1,7}(_[a-z][a-z0-9]{1,7})?$`): `heno`, `hbt`, `tf_space`, `tf_books`. Every item `lookupKey` and coupon `id` starts with `<prefix>_`. A key may never carry another catalog's prefix: `tfd catalog check` and `planCatalog` refuse a key that starts with a known prefix other than the catalog's own (`foreign_prefix`), where known prefixes are the reserved list plus every `metadata.tfd_prefix` on the account. `b4u` is reserved for B4 Uni's school billing (buzz-school, which keeps today's `b4u_<school>_…` keys): no catalog may use it or a prefix that starts with `b4u_`. Two prefixes may not overlap at a segment boundary: `tf` is refused while `tf_space` or `tf_books` exists, and the reverse (`prefix_overlap`). `giftItems` and every coupon's `appliesTo` name grants and lookup keys in the same catalog. (Card R-22)"
+			"text": "Prefix: one per catalog (r3). `prefix` is one or two segments of lowercase letters and digits joined by `_`, each 2–8 characters (`^[a-z][a-z0-9]{1,7}(_[a-z][a-z0-9]{1,7})?$`): `heno`, `hbt`, `tf_space`, `tf_books`. Every item `lookupKey` and coupon `id` starts with `<prefix>_`. A key may never carry another catalog's prefix. Offline, `tfd catalog check` refuses a key without the catalog's own prefix (`missing_prefix`) and any use of a reserved prefix. Against the account, `planCatalog` (so `diff`, `publish` and `adopt`) also refuses a key that starts with another prefix found in `metadata.tfd_prefix` on the account (`foreign_prefix`). `b4u` is reserved for B4 Uni's school billing (buzz-school, which keeps today's `b4u_<school>_…` keys): no catalog may use it or a prefix that starts with `b4u_`. Two prefixes may not overlap at a segment boundary: `planCatalog` refuses `tf` while the account holds `tf_space` or `tf_books` objects, and the reverse (`prefix_overlap`). `giftItems` and every coupon's `appliesTo` name grants and lookup keys in the same catalog. (Card R-22)"
 		},
 		{
 			"id": "R-3",
@@ -213,7 +209,7 @@
 		},
 		{
 			"id": "R-6",
-			"text": "`applyPlan(plan, stripe, {spaceId})` is idempotent and refuses before it writes. It refuses the whole plan, with no write, when any update or archive targets an object without the Space's prefix or `metadata.space_id`, when `plan.conflicts` is not empty, or when a fresh read gives a different `stateHash` (the account moved since the diff). Each op re-reads its target and re-checks ownership just before writing. Each write carries a deterministic idempotency key `tfd:<spaceId>:<op>:<digest>`. Every created object is stamped `metadata.space_id`, `metadata.tfd_prefix`, `metadata.tfd_key` and `metadata.tfd_origin=created`. On an error it stops and returns the ops applied so far; running it again finishes the rest. After a successful apply, `planCatalog` on the new state is empty. (Card R-22, AC-20, AC-24)"
+			"text": "`applyPlan(plan, stripe, {spaceId})` is idempotent and refuses before it writes. It refuses the whole plan, with no write, when any update or archive targets an object without the catalog's prefix, the Space's `metadata.space_id` or the catalog's `metadata.tfd_prefix`, when `plan.conflicts` is not empty, or when a fresh read gives a different `stateHash` (the account moved since the diff). Each op re-reads its target and re-checks ownership just before writing. Each write carries a deterministic idempotency key `tfd:<spaceId>:<op>:<digest>`. Every created object is stamped `metadata.space_id`, `metadata.tfd_prefix`, `metadata.tfd_key` and `metadata.tfd_origin=created`. On an error it stops and returns the ops applied so far; running it again finishes the rest. After a successful apply, `planCatalog` on the new state is empty. (Card R-22, AC-20, AC-24)"
 		},
 		{
 			"id": "R-7",
@@ -261,7 +257,7 @@
 		},
 		{
 			"id": "R-18",
-			"text": "Two keys per Space, only from environment variables (Q1, r2). The runtime key (`TFD_STRIPE_KEY`, and the key Trifold seals for the Space) is restricted to Checkout Sessions, Billing Portal sessions, Customers, Subscriptions, Invoices (read), Refunds, Webhook Endpoints, and *read* on Products, Prices, Coupons and Promotion Codes: it cannot change the catalog. The publish key (`TFD_STRIPE_PUBLISH_KEY`) is restricted to *write* on Products, Prices, Coupons, Promotion Codes and Billing Portal configurations, and nothing else; it lives only in the owner's password manager, injected per command (`op run -- tfd catalog publish …`), never in Trifold, CI or a file. `publish` and `adopt` read only the publish key; `check`, `diff` and `reconcile` never read it. Keys come only from those two environment variables: no option and no key file. An option value that looks like a Stripe key (`sk_…`, `rk_…`) is refused with the value redacted. Output and errors show only the key's mode and last 4 characters. A live write needs an `rk_live_` restricted key; an `sk_` key is refused for `publish` and `adopt`. (Card R-26)"
+			"text": "Two keys per Space, only from environment variables (Q1, r2). The runtime key (`TFD_STRIPE_KEY`, and the key Trifold seals for the Space) is restricted to Checkout Sessions, Billing Portal sessions, Customers, Subscriptions, Invoices (read), Refunds, Webhook Endpoints, and *read* on Products, Prices, Coupons, Promotion Codes and Billing Portal configurations (so `diff` can report portal changes): it cannot change the catalog. The publish key (`TFD_STRIPE_PUBLISH_KEY`) is restricted to *write* on Products, Prices, Coupons, Promotion Codes and Billing Portal configurations, and nothing else; it lives only in the owner's password manager, injected per command (`op run -- tfd catalog publish …`), never in Trifold, CI or a file. `publish` and `adopt` read only the publish key; `check`, `diff` and `reconcile` never read it. Keys come only from those two environment variables: no option and no key file. An option value that looks like a Stripe key (`sk_…`, `rk_…`) is refused with the value redacted. Output and errors show only the key's mode and last 4 characters. A live write needs an `rk_live_` restricted key; an `sk_` key is refused for `publish` and `adopt`. (Card R-26)"
 		},
 		{
 			"id": "R-19",
@@ -273,7 +269,7 @@
 		},
 		{
 			"id": "R-21",
-			"text": "`tfd/commerce` is Apache-2.0 (Q3, owner 2026-12-23). Everything under `packages/atm/src/commerce/` is Apache-2.0: each file carries `SPDX-License-Identifier: Apache-2.0`, and `packages/atm/REUSE.toml` licenses `src/commerce/` as Apache-2.0 (declared in r2, before the code exists). The commerce entry and every file it imports, directly or through other files, are Apache-2.0. It imports no FSL file: nothing from tfd's own `src/billing/`, `src/ledger/` (except the Apache-2.0 files `LICENSING.md` lists), `src/handler/`, `src/engine.ts` or `src/types.ts`. By design it also imports no balance engine (`@autumn/balance-engine` is Apache-2.0, but R-11 and R-12 keep it out). Commerce does not reuse `stripe-menu.ts`, `menu.ts`, `adopt.ts` or `policy.ts`: their import closure reaches tfd's FSL ledger and, through `adopt.ts`, the balance engine (see the licence note below). The few small pieces commerce needs (form encoding for Stripe, an idempotency digest, the op shapes) are written fresh in `src/commerce/`. A test walks the import graph from `src/commerce/index.ts` and fails on any repo file that `REUSE.toml` does not license Apache-2.0. Third-party packages keep their own licences."
+			"text": "`tfd/commerce` is Apache-2.0 (Q3, owner 2026-12-23). Everything under `packages/atm/src/commerce/` is Apache-2.0: each file carries `SPDX-License-Identifier: Apache-2.0`, and `packages/atm/REUSE.toml` licenses `src/commerce/**` as Apache-2.0 (declared in r2, before the code exists). The commerce entry and every file it imports, directly or through other files, are Apache-2.0. It imports no FSL file: nothing from tfd's own `src/billing/`, `src/ledger/` (not even its Apache-2.0 receipt and seal files, to keep the rule simple), `src/handler/`, `src/engine.ts` or `src/types.ts`. By design it also imports no balance engine (`@autumn/balance-engine` is Apache-2.0, but R-11 and R-12 keep it out). Commerce does not reuse `stripe-menu.ts`, `menu.ts`, `adopt.ts` or `policy.ts`: their import closure reaches tfd's FSL ledger and, through `adopt.ts`, the balance engine (see the licence note below). The few small pieces commerce needs (form encoding for Stripe, an idempotency digest, the op shapes) are written fresh in `src/commerce/`. A test walks the import graph from `src/commerce/index.ts` and fails on any repo file that is not Apache-2.0, reading each file's licence from its SPDX header, and from `REUSE.toml` for a file without one. Third-party packages keep their own licences."
 		},
 		{
 			"id": "R-22",
@@ -287,7 +283,7 @@
 	"acceptance": [
 		{
 			"id": "AC-1",
-			"text": "`tfd catalog check` passes on the three fixtures. It exits 1, naming the key and JSON path, for: a lookup key without the prefix, a coupon whose `appliesTo` names a missing item, a promo coupon missing from the catalog, both `amountOff` and `percentOff`, and an amount that differs from `--prices`. It makes no network request."
+			"text": "`tfd catalog check` passes on the four fixtures. It exits 1, naming the key and JSON path, for: a lookup key without the prefix, a coupon whose `appliesTo` names a missing item, a promo coupon missing from the catalog, both `amountOff` and `percentOff`, and an amount that differs from `--prices`. It makes no network request."
 		},
 		{
 			"id": "AC-2",
@@ -299,7 +295,7 @@
 		},
 		{
 			"id": "AC-4",
-			"text": "`applyPlan` refuses, before any write, a plan with an update or archive on an object that lacks the prefix or `metadata.space_id`, a plan with conflicts, and a plan whose `stateHash` no longer matches. Applying the same plan twice sends the same idempotency keys, and the second run changes nothing."
+			"text": "`applyPlan` refuses, before any write, a plan with an update or archive on an object that lacks the prefix, `metadata.space_id` or the catalog's `metadata.tfd_prefix`, a plan with conflicts, and a plan whose `stateHash` no longer matches. Applying the same plan twice sends the same idempotency keys, and the second run changes nothing."
 		},
 		{
 			"id": "AC-5",
@@ -351,7 +347,7 @@
 		},
 		{
 			"id": "AC-17",
-			"text": "A licence test walks the import graph from `src/commerce/index.ts` and fails, naming the file and the chain that reached it, when any imported file in the repo is not Apache-2.0 in `packages/atm/REUSE.toml` or lacks the SPDX header. It also fails if the graph reaches `@autumn/balance-engine`, `src/ledger/`, `src/handler/` or `src/billing/`."
+			"text": "A licence test walks the import graph from `src/commerce/index.ts` and fails, naming the file and the chain that reached it, when any imported repo file is not Apache-2.0 (its SPDX header, or `packages/atm/REUSE.toml` for a file without one), or when a file under `src/commerce/` lacks the SPDX header. It also fails if the graph reaches `@autumn/balance-engine`, `src/ledger/`, `src/handler/` or `src/billing/`."
 		},
 		{
 			"id": "AC-18",
@@ -359,7 +355,7 @@
 		},
 		{
 			"id": "AC-19",
-			"text": "`tfd catalog check` fails `foreign_prefix` for a `tf_books_…` key in the `tf_space` catalog (and the reverse), fails for any catalog with prefix `b4u` or `b4u_…`, and fails `prefix_overlap` for a `tf` catalog on an account holding `tfd_prefix=tf_space` objects. A `tf_space` plan never touches an object stamped `tfd_prefix=tf_books`, even within the same Space."
+			"text": "`tfd catalog check` (offline) fails `missing_prefix` for a `tf_books_…` key in the `tf_space` catalog (and the reverse), and fails any catalog with prefix `b4u` or `b4u_…`. Against an account holding `tfd_prefix=tf_space` objects, `planCatalog` refuses a `tf` catalog (`prefix_overlap`) and a key in it that starts with `tf_space_` (`foreign_prefix`). A `tf_space` plan never touches an object stamped `tfd_prefix=tf_books`, even within the same Space."
 		},
 		{
 			"id": "AC-20",
@@ -408,10 +404,22 @@
 			"text": "Apache-2.0 commerce narrows what FSL protects",
 			"severity": "medium",
 			"mitigation": "Only src/commerce/ is permissive; engine, ledger, handler, school billing and CLI stay FSL (owner's call)"
+		},
+		{
+			"id": "K8",
+			"text": "Duplicating logic already in stripe-menu.ts",
+			"severity": "low",
+			"mitigation": "Small and deliberate: commerce rewrites form encoding, the digest and the op shapes so it can be Apache-2.0; school-menu functions stay as they are (R-21)"
+		},
+		{
+			"id": "K9",
+			"text": "Lookup-key transfer leaves an old price active by accident",
+			"severity": "medium",
+			"mitigation": "The archive of the old price is in the same plan, and diff after publish must be empty (AC-2, AC-3)"
 		}
 	],
 	"cardSpec": {
-		"path": "~/.t3/content/cards/spec/promo-gift-cards.md",
+		"path": "justbry/press docs/specs/press.md (was ~/.t3/content/cards/spec/promo-gift-cards.md)",
 		"map": {
 			"R-22": ["R-1", "R-2", "R-3", "R-4", "R-6", "R-7", "R-8", "R-15", "R-19"],
 			"R-26": ["R-12", "R-13", "R-14", "R-15", "R-16", "R-17", "R-18"],

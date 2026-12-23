@@ -1,6 +1,6 @@
 # tfd commerce example catalogs (PLACEHOLDER prices)
 
-Four site exports (`/.well-known/trifold.json`, v3) cut down to what `tfd/commerce` reads: `space`, `promos[].stripe` and `catalog`. They are examples for the spec `../tfd-commerce.md` (R-20), not real catalogs.
+Four site exports (`/.well-known/trifold.json`, v3) cut down to `version`, `space`, `origin`, `promos[]` (`id`, `kind`, `stripe`) and `catalog`: what `tfd/commerce` reads, plus the fields that identify the export. They are examples for the spec `../tfd-commerce.md` (R-20), not real catalogs.
 
 **Every amount, name, date and code here is a PLACEHOLDER (owner to confirm).** Each catalog has `"confirmed": false`, so a live publish refuses it (R-15). Amounts are in cents. `b4u_` is reserved for B4 Uni school billing and appears in no catalog.
 

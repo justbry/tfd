@@ -12,7 +12,7 @@ tfd (this package) is source-available. Each file falls under one of these licen
 
 ## Why commerce is Apache-2.0
 
-`tfd/commerce` turns a site's catalog into Stripe products and prices, builds Checkout and portal sessions, and reduces subscription events to entitlements. Trifold, which is AGPL, imports it, and so can any seller. The owner made it Apache-2.0 on 2026-12-23 so that AGPL code can bundle it without a licence conflict. Like the verifier, it must not import an FSL file: it does not build on `src/billing/` or `src/ledger/`, and a test walks its imports against `REUSE.toml`. Everything else in this package, including the balance-engine wrapper, the ledger, the webhook handler and school billing, stays FSL. Released versions keep the licence they shipped with. See `docs/specs/tfd-commerce.md` (R-21) at the repo root.
+`tfd/commerce` turns a site's catalog into Stripe products and prices, builds Checkout and portal sessions, and reduces subscription events to entitlements. Trifold, which is AGPL, imports it, and so can any seller. The owner made it Apache-2.0 on 2026-12-23 so that AGPL code can bundle it without a licence conflict. Like the verifier, it must not import an FSL file: it imports nothing from `src/billing/` or `src/ledger/`, and a test will walk its imports (SPDX header first, then `REUSE.toml`) once the code exists. Everything else in this package, including the balance-engine wrapper, the ledger, the webhook handler and school billing, stays FSL. Released versions keep the licence they shipped with. See `docs/specs/tfd-commerce.md` (R-21) at the repo root.
 
 ## What FSL allows
 
