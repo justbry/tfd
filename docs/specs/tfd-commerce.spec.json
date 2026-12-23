@@ -1,0 +1,331 @@
+{
+	"title": "tfd commerce: the tfd/commerce library and the tfd catalog CLI",
+	"ui": false,
+	"revision": 1,
+	"status": "draft",
+	"approvedRevision": null,
+	"revisions": [
+		{
+			"rev": 1,
+			"at": "2026-12-23T12:00:00Z",
+			"summary": "First draft from card r4 §2.0 (tfd is the commerce library and CLI); rules mapped to the card spec's R-22, R-26, AC-20 and AC-24"
+		}
+	],
+	"clarity": {
+		"score": 7.4,
+		"weakest": [
+			{
+				"section": "Open questions",
+				"why": "key scope, who may publish and the licence are the owner's and change R-15, R-18 and the release"
+			},
+			{
+				"section": "Spec table",
+				"why": "reconcile --space reads Trifold state from a file; the Space DO export format is not specified yet"
+			},
+			{
+				"section": "Risks",
+				"why": "schema ownership between tfd and @trifold/sdk is a mitigation, not a decision"
+			}
+		]
+	},
+	"questions": [
+		{
+			"id": "Q1",
+			"question": "Which Stripe key does the CLI use to publish and adopt?",
+			"options": [
+				"The Space's one restricted key with the wider §2.2 scope",
+				"A separate publish key (write on catalog objects only); Trifold's runtime key stays narrower",
+				"The full secret key, test mode only"
+			],
+			"default": 1,
+			"why": "§2.2 widens the runtime key and overrides ledger decision 7; a separate publish key keeps the runtime key's write scope small.",
+			"answer": null
+		},
+		{
+			"id": "Q2",
+			"question": "Who may run tfd catalog publish and adopt?",
+			"options": [
+				"Only the owner, at a terminal, typing the Space id",
+				"The owner, or an agent holding a plan hash the owner approved",
+				"Only Trifold's /settings/commerce Publish button; the CLI publishes to test mode only"
+			],
+			"default": 0,
+			"why": "Card §7 keeps every Publish to live Stripe with the owner; a TTY confirmation is the simplest way to hold that.",
+			"answer": null
+		},
+		{
+			"id": "Q3",
+			"question": "What licence does tfd/commerce carry, given packages/atm is FSL-1.1-ALv2 and Trifold is AGPL?",
+			"options": [
+				"Apache-2.0 for the commerce files (like tfd-notes), no FSL imports",
+				"Keep FSL and confirm AGPL Trifold may import it",
+				"Move commerce into its own Apache-2.0 package"
+			],
+			"default": 0,
+			"why": "Card §2.0 assumes tfd is Apache-2.0; AGENTS.md says FSL. An AGPL program bundling FSL code needs a decision before Trifold pins a release.",
+			"answer": null
+		}
+	],
+	"assumptions": [
+		{
+			"id": "A1",
+			"text": "The site export's catalog block (card r4 §1) is final enough to be the schema: prefix, currency, menuVersion, items, coupons, giftItems; plus an optional confirmed flag and coupon codes added here.",
+			"status": "open"
+		},
+		{
+			"id": "A2",
+			"text": "Each site's build can write a {lookupKey: amount} JSON from its own constants for tfd catalog check --prices.",
+			"status": "open"
+		},
+		{
+			"id": "A3",
+			"text": "Stripe's transfer_lookup_key lets a changed price keep its lookup key while existing subscribers keep the old price.",
+			"status": "open"
+		},
+		{
+			"id": "A4",
+			"text": "Ajv validators precompiled at build (tfd 0.12.1) run in a Worker, so the catalog schema can be checked inside tfd/commerce.",
+			"status": "open"
+		},
+		{
+			"id": "A5",
+			"text": "buzz-school's school objects all carry metadata.b4u_key, so treating them as foreign is enough to keep them out of every Space's plan.",
+			"status": "open"
+		}
+	],
+	"scope": [
+		{
+			"id": "S1",
+			"text": "tfd/commerce: schema, planCatalog, applyPlan, adopt, checkoutParams, portalConfigOf, reduceCommerce",
+			"in": true
+		},
+		{
+			"id": "S2",
+			"text": "tfd catalog check | diff | publish | adopt and tfd reconcile --space",
+			"in": true
+		},
+		{
+			"id": "S3",
+			"text": "Example catalogs for heno_, hbt_ and tf_ with placeholder prices",
+			"in": true
+		},
+		{
+			"id": "S4",
+			"text": "Shared Krono Works account safeguards (two Spaces, one account)",
+			"in": true
+		},
+		{
+			"id": "S5",
+			"text": "Porting Heirbloom's consented subscription schedule",
+			"in": false
+		},
+		{
+			"id": "S6",
+			"text": "The r4 §2.0 rename cleanup (packages/atm → packages/tfd, workflow renames, one-release alias)",
+			"in": false
+		},
+		{
+			"id": "S7",
+			"text": "Trifold's Space DO tables, routes, webhooks and outbox",
+			"in": false
+		},
+		{
+			"id": "S8",
+			"text": "reconcile --trifold <url> reading GET /v1/entitlements",
+			"in": false
+		}
+	],
+	"rules": [
+		{
+			"id": "R-1",
+			"text": "Catalog schema. `CatalogSchema` matches the site export v3 `catalog` block: `prefix`, `currency`, `menuVersion`, `items[]` (`lookupKey`, `kind` `one_time`\\|`subscription`, `interval` `month`\\|`year` required for and only for subscriptions, `amount` in minor units, `name`, `grants[]`, optional `schedule: \"consent-auto-renew\"`), `coupons[]` (`id`, exactly one of `amountOff` or `percentOff`, `duration` `once`\\|`repeating`\\|`forever`, `durationInMonths` only with `repeating`, `appliesTo[]` lookup keys, optional `redeemBy` date, optional `codes[]` promotion-code texts), `giftItems[]`, and optional `confirmed` (default `false`). Unknown fields are refused. The validator is precompiled at build, like 0.12.1's, so no code is generated at run time. (Card R-22)"
+		},
+		{
+			"id": "R-2",
+			"text": "Prefix. `prefix` matches `^[a-z][a-z0-9]{1,7}$` (no underscore). Every item `lookupKey` and coupon `id` starts with `<prefix>_`. `giftItems` and every coupon's `appliesTo` name grants and lookup keys in the same catalog. (Card R-22)"
+		},
+		{
+			"id": "R-3",
+			"text": "Ownership. A Stripe object belongs to Space *S* with prefix *P* only when its key (price `lookup_key`, coupon `id`, or `metadata.tfd_key` on products, promotion codes and portal configurations) starts with `P_` and `metadata.space_id = S`. Any object with `metadata.b4u_key` (buzz-school's school billing) is foreign to every Space. Foreign objects are read only, to spot conflicts. (Card R-22, AC-20)"
+		},
+		{
+			"id": "R-4",
+			"text": "`planCatalog(catalog, stripeState, {spaceId})` is pure (no I/O, no clock) and returns a `CatalogPlan`: `creates`, `updates`, `archives`, `conflicts`, the account id and mode from `stripeState`, and `stateHash` (a hash of the owned and conflicting objects it read). Ops come in a fixed order (products, prices, coupons, promotion codes, portal configuration; creates, then updates, then archives) and are sorted by key, so the same inputs give byte-identical JSON. A plan against a state that already matches is empty. (Card R-22, AC-20)"
+		},
+		{
+			"id": "R-5",
+			"text": "Prices never change in place. A changed amount, currency or interval on an existing lookup key is a new price created with `transfer_lookup_key=true`, and the old price is archived. Existing subscribers keep the old price. A changed name or grants is a product update. An item dropped from the catalog archives its prices and then its product. Nothing is ever deleted."
+		},
+		{
+			"id": "R-6",
+			"text": "`applyPlan(plan, stripe, {spaceId})` is idempotent and refuses before it writes. It refuses the whole plan, with no write, when any update or archive targets an object without the Space's prefix or `metadata.space_id`, when `plan.conflicts` is not empty, or when a fresh read gives a different `stateHash` (the account moved since the diff). Each op re-reads its target and re-checks ownership just before writing. Each write carries a deterministic idempotency key `tfd:<spaceId>:<op>:<digest>`. Every created object is stamped `metadata.space_id`, `metadata.tfd_key` and `metadata.tfd_origin=created`. On an error it stops and returns the ops applied so far; running it again finishes the rest. After a successful apply, `planCatalog` on the new state is empty. (Card R-22, AC-20, AC-24)"
+		},
+		{
+			"id": "R-7",
+			"text": "Archive only what tfd made or adopted. An archive op is produced only for an owned object whose `metadata.tfd_origin` is `created` or `adopted`. A prefixed object with the Space's `space_id` but no `tfd_origin` (made by hand) is reported as `unmanaged` and never archived. (Card R-22, AC-20)"
+		},
+		{
+			"id": "R-8",
+			"text": "`adopt(catalog, stripeState, {spaceId})` matches by exact price `lookup_key` and coupon `id` only (products through their adopted prices, promotion codes through their adopted coupon). For each match with no `metadata.space_id` it plans a metadata-only update: `space_id`, `tfd_key`, `tfd_origin=adopted`. It refuses an object whose `space_id` names another Space, and reports, without adopting, one whose amount, currency, interval or discount differs from the catalog. It never creates, recreates or archives. Applied with `applyPlan`. (Card §2.4 step 2; R-22)"
+		},
+		{
+			"id": "R-9",
+			"text": "`checkoutParams(catalog, input)` is pure and returns Checkout Session params or a refusal: items by lookup key (`unknown_item`), `payment` mode for one-time items and `subscription` mode when any subscription is present, one interval per session (`mixed_intervals`), a coupon only from the catalog and only on items in its `appliesTo` (`coupon_not_applicable`), and `schedule_not_supported` for an item with a `schedule` until it is ported. Session and subscription metadata carry `space_id` and `tfd_session=1`, which the §2.4 flip uses to tell Trifold's sessions from a site's own. Prices are referenced by id from the applied state, never by amount."
+		},
+		{
+			"id": "R-10",
+			"text": "`portalConfigOf(catalog, ids, {spaceId})` returns the Space's own named portal configuration: `metadata.space_id`, `metadata.tfd_key=<prefix>_portal`, products limited to the Space's subscription items, never `is_default`. `planCatalog` creates or updates it like any other object; portal sessions always pass its id, never the account default. (Card §2.2)"
+		},
+		{
+			"id": "R-11",
+			"text": "`reduceCommerce(state, event)` is a pure reducer over `checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded` and `charge.dispute.created`. It returns the new state and entitlement changes (`granted`, `revoked`) from each item's `grants`. It ignores a repeated `event.id`, applies a subscription event only if it is newer than the one it holds, and marks an event for an object the Space does not own as `foreign` without changing state. It imports nothing from the balance engine."
+		},
+		{
+			"id": "R-12",
+			"text": "Worker-safe. `tfd/commerce` is `packages/atm/src/commerce.ts`, exported as `\"./commerce\"` in `package.json`. Its bundle (Wrangler-style, `nodejs_compat`) holds no `node:fs`, `node:path` or `node:child_process`, no DuckDB, no `src/index.ts`, no `@autumn/balance-engine`, no `eval` and no `new Function`. Functions that talk to Stripe take an injected client built on `fetch`, so the same code runs in the CLI and in a Worker."
+		},
+		{
+			"id": "R-13",
+			"text": "`tfd catalog check <export>` needs no key and no network. It validates the export's `catalog` block (R-1, R-2), checks that every promo's `stripe.coupons` exist in the catalog, and with `--prices <file>` checks every amount against the site's constants (a `{lookupKey: amount}` JSON the site build writes). Exit 0 clean, 1 problems (each names the key and JSON path), 2 unusable input. Safe for site CI. (Card R-26)"
+		},
+		{
+			"id": "R-14",
+			"text": "`tfd catalog diff --space <s> --export <file>` reads Stripe and prints the plan (`--json` for the plan itself). It makes no Stripe write: every request it sends is a GET. A read-only restricted key is enough. Exit 0 nothing to do, 1 changes or conflicts, 2 bad input. (Card R-26, AC-24)"
+		},
+		{
+			"id": "R-15",
+			"text": "`tfd catalog publish --space <s> --export <file>` is the owner's step. It prints the plan, the account id and name, and the mode, then asks the owner to type the Space id (and `live` for a live key) on a terminal. It refuses without a TTY, refuses a plan with conflicts, refuses a live publish of a catalog with `confirmed: false` (trifold-offers R-1), and applies with `applyPlan`. A second run prints \"Nothing to publish\" and writes nothing. (Card R-22, R-26, AC-20, AC-24)"
+		},
+		{
+			"id": "R-16",
+			"text": "`tfd catalog adopt --space <s> --export <file>` prints the adopt plan (R-8), mismatches and refusals, asks for the same confirmation as publish, and applies only metadata writes. (Card §2.4, R-26)"
+		},
+		{
+			"id": "R-17",
+			"text": "`tfd reconcile --space <s>` compares Stripe (subscriptions, invoices, refunds and the catalog objects the Space owns) with Trifold's state for the Space (`--state <file>`, a Space DO export) and prints the differences. It reads only: GET requests and no local writes. Exit 0 equal, 1 differences, 2 bad input, like today's reconcile. `--space` and `--school` together exit 2; `tfd reconcile --school` keeps its current behaviour. (Card R-26)"
+		},
+		{
+			"id": "R-18",
+			"text": "Keys come only from the environment or a key file. The Stripe key is read from `TFD_STRIPE_KEY`, else from `$TFD_KEY_DIR/<space>.stripe` (default `~/.config/tfd/stripe/<space>.stripe`). A key file readable by group or others is refused. No option takes a key, and an option value that looks like a Stripe key (`sk_…`, `rk_…`) is refused with the value redacted. Output and errors show only the key's mode and last 4 characters. A live write (`publish`, `adopt`) needs a restricted `rk_live_` key. (Card R-26)"
+		},
+		{
+			"id": "R-19",
+			"text": "Two Spaces on one account never touch each other. `planCatalog`, `applyPlan`, `adopt`, `reconcile` and `reduceCommerce` all go through R-3. A lookup key or coupon id this catalog wants that another Space's object already holds is a `lookup_key_taken` conflict, and one held by an unstamped object with this prefix is `adopt_first`; publish refuses both. An owned object of another `space_id` with the same prefix is a `prefix_taken` conflict. Reads see the whole account (Stripe cannot scope a key to objects), so the filter, not the key, is the guard. (Card R-22, AC-20)"
+		},
+		{
+			"id": "R-20",
+			"text": "Fixtures. Three example catalogs, `heno`, `hbt` and `tf`, each a v3 site export with `\"confirmed\": false` and every amount marked as a placeholder. `tf` follows trifold-offers R-4: `tf_space_monthly`, `tf_space_annual`, `tf_space_founding_annual` and `tf_shop_monthly`, with the founding offer as its own price, not a forever coupon. They live in `docs/specs/tfd-commerce.fixtures/` now and move to `packages/atm/fixtures/commerce/` when the code is built."
+		}
+	],
+	"acceptance": [
+		{
+			"id": "AC-1",
+			"text": "`tfd catalog check` passes on the three fixtures. It exits 1, naming the key and JSON path, for: a lookup key without the prefix, a coupon whose `appliesTo` names a missing item, a promo coupon missing from the catalog, both `amountOff` and `percentOff`, and an amount that differs from `--prices`. It makes no network request."
+		},
+		{
+			"id": "AC-2",
+			"text": "`planCatalog` on an empty account gives creates only. Run twice on the same inputs it gives byte-identical JSON. On the state that results from applying it, it gives an empty plan."
+		},
+		{
+			"id": "AC-3",
+			"text": "Changing an item's amount plans one price create with `transfer_lookup_key=true` and one archive of the old price. No op deletes anything."
+		},
+		{
+			"id": "AC-4",
+			"text": "`applyPlan` refuses, before any write, a plan with an update or archive on an object that lacks the prefix or `metadata.space_id`, a plan with conflicts, and a plan whose `stateHash` no longer matches. Applying the same plan twice sends the same idempotency keys, and the second run changes nothing."
+		},
+		{
+			"id": "AC-5",
+			"text": "On a fake account holding Space `heirbloom` (`hbt_`) and a second Space with its own prefix, plus buzz-school objects with `metadata.b4u_key`: the `hbt` plan has no op on any other object, even when the `hbt` catalog is emptied; a wanted lookup key held by the other Space is a `lookup_key_taken` conflict, and publish refuses it."
+		},
+		{
+			"id": "AC-6",
+			"text": "A prefixed object with the Space's `space_id` but no `tfd_origin` is listed as `unmanaged` and is never archived."
+		},
+		{
+			"id": "AC-7",
+			"text": "On a Heirbloom-like account with `hbt_seed`, `hbt_checkup_annual` and `hbt_checkup_winter_2026` and no tfd metadata, `adopt` plans metadata-only updates and no create. An object whose amount differs is reported and not adopted. After adopting, `diff` shows no create for the adopted keys."
+		},
+		{
+			"id": "AC-8",
+			"text": "`checkoutParams` refuses `unknown_item`, `mixed_intervals`, `coupon_not_applicable` and `schedule_not_supported`. An accepted session's metadata carries `space_id` and `tfd_session=1`."
+		},
+		{
+			"id": "AC-9",
+			"text": "`portalConfigOf` returns a configuration with the Space's `space_id`, only the Space's subscription products, and no `is_default`."
+		},
+		{
+			"id": "AC-10",
+			"text": "`reduceCommerce`: replaying an event changes nothing; a `customer.subscription.updated` older than the one held is ignored; `charge.refunded` revokes the refunded item's grants; an event for a foreign object is marked `foreign` and changes nothing."
+		},
+		{
+			"id": "AC-11",
+			"text": "A bundle test for `src/commerce.ts`, like `tests/cloud-bundle.test.ts`, passes: only `node:crypto` and `node:util`, no `node:fs`, DuckDB, `src/index.ts` or `@autumn/balance-engine`, no `eval` and no `new Function`."
+		},
+		{
+			"id": "AC-12",
+			"text": "`tfd catalog diff --space heno` on the heno fixture against a recorded sandbox state lists every product, price, coupon and portal change, and the fake Stripe client records only GET requests."
+		},
+		{
+			"id": "AC-13",
+			"text": "`tfd catalog publish` prints the plan and the account, applies nothing until the Space id is typed, refuses without a TTY, refuses a live publish of a `confirmed: false` catalog, and a second run prints \"Nothing to publish\" and sends no write."
+		},
+		{
+			"id": "AC-14",
+			"text": "An option value that looks like `sk_…` or `rk_…` is refused and not echoed. A key file readable by group or others is refused. No output or error contains more than the key's last 4 characters. A live publish with an `sk_live_` key is refused."
+		},
+		{
+			"id": "AC-15",
+			"text": "`tfd reconcile --space` sends only GET requests and exits 0, 1 or 2 as R-17 says. `--space` with `--school` exits 2. The existing `tfd reconcile --school` tests pass unchanged."
+		},
+		{
+			"id": "AC-16",
+			"text": "The `tf` fixture's founding offer is the price `tf_space_founding_annual`; no coupon in it has `duration: \"forever\"`."
+		}
+	],
+	"risks": [
+		{
+			"id": "K1",
+			"text": "A bug archives another seller's live price on the shared Krono Works account",
+			"severity": "high",
+			"mitigation": "Prefix and space_id both required, re-check before each write, archive only tfd_origin objects, two-Space test account (R-3, R-6, R-7, AC-5)"
+		},
+		{
+			"id": "K2",
+			"text": "The restricted key can read the whole shared account",
+			"severity": "medium",
+			"mitigation": "Filter by ownership; print only conflict keys; key scope is Q1"
+		},
+		{
+			"id": "K3",
+			"text": "tfd's CatalogSchema drifts from @trifold/sdk SiteExportSchema v3",
+			"severity": "medium",
+			"mitigation": "One schema owner, or a shared golden export validated by both"
+		},
+		{
+			"id": "K4",
+			"text": "AGPL Trifold bundling FSL code",
+			"severity": "high",
+			"mitigation": "Decide Q3 before Trifold pins a release"
+		},
+		{
+			"id": "K5",
+			"text": "Agents publish without the owner",
+			"severity": "high",
+			"mitigation": "TTY confirmation by typing the Space id; Q2"
+		}
+	],
+	"cardSpec": {
+		"path": "~/.t3/content/cards/spec/promo-gift-cards.md",
+		"map": {
+			"R-22": ["R-1", "R-2", "R-3", "R-4", "R-6", "R-7", "R-8", "R-15", "R-19"],
+			"R-26": ["R-12", "R-13", "R-14", "R-15", "R-16", "R-17", "R-18"],
+			"AC-20": ["AC-2", "AC-4", "AC-5", "AC-6", "AC-13"],
+			"AC-24": ["AC-2", "AC-4", "AC-12", "AC-13"]
+		}
+	},
+	"progress": {
+		"overrides": {},
+		"next": null
+	}
+}

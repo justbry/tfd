@@ -1,0 +1,54 @@
+{
+	"version": 3,
+	"space": "heno",
+	"origin": "https://heno.example",
+	"promos": [
+		{
+			"id": "heno-launch",
+			"kind": "discount",
+			"stripe": { "coupons": ["heno_launch_2027"], "appliesTo": "plan" }
+		}
+	],
+	"catalog": {
+		"prefix": "heno",
+		"currency": "usd",
+		"menuVersion": 1,
+		"confirmed": false,
+		"items": [
+			{
+				"lookupKey": "heno_seed_monthly",
+				"kind": "subscription",
+				"interval": "month",
+				"amount": 500,
+				"name": "Seed (PLACEHOLDER)",
+				"grants": ["member:seed"]
+			},
+			{
+				"lookupKey": "heno_sower_monthly",
+				"kind": "subscription",
+				"interval": "month",
+				"amount": 2900,
+				"name": "Sower (PLACEHOLDER)",
+				"grants": ["member:sower"]
+			},
+			{
+				"lookupKey": "heno_lifelong",
+				"kind": "one_time",
+				"amount": 90000,
+				"name": "Lifelong (PLACEHOLDER)",
+				"grants": ["member:lifelong"]
+			}
+		],
+		"coupons": [
+			{
+				"id": "heno_launch_2027",
+				"percentOff": 20,
+				"duration": "once",
+				"appliesTo": ["heno_seed_monthly", "heno_sower_monthly"],
+				"redeemBy": "2027-03-31",
+				"codes": ["LAUNCH20"]
+			}
+		],
+		"giftItems": ["member:seed", "member:sower"]
+	}
+}
