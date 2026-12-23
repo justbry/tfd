@@ -45,20 +45,36 @@ describe("the catalog, checked by tfd", () => {
 		}
 	});
 
-	test("the non-profit menu differs from the standard one only in its amounts", () => {
-		const withoutAmounts = (org: (typeof TRIFOLD_ORGS)[number]) =>
+	test("the non-profit menu differs from the standard one only in its prices and lookup-key prefix", () => {
+		const withoutPrices = (org: (typeof TRIFOLD_ORGS)[number]) =>
 			JSON.stringify({
 				...TRIFOLD_MENUS[org],
+				lookupKeyPrefix: undefined,
 				tiers: TRIFOLD_MENUS[org].tiers.map((tier) => ({
 					...tier,
-					prices: tier.prices.map((price) => ({ ...price, amount: 0 })),
+					prices: [],
 				})),
 			});
-		expect(withoutAmounts("np")).toBe(withoutAmounts("std"));
+		expect(withoutPrices("np")).toBe(withoutPrices("std"));
+	});
+
+	test("the non-profit menu is monthly only: the annual and non-profit discounts don't stack", () => {
+		const intervals = (org: (typeof TRIFOLD_ORGS)[number]) =>
+			TRIFOLD_MENUS[org].tiers.map((tier) =>
+				tier.prices.map((price) => price.interval),
+			);
+		for (const tierIntervals of intervals("std"))
+			expect(tierIntervals).toEqual(["month", "year"]);
+		for (const tierIntervals of intervals("np"))
+			expect(tierIntervals).toEqual(["month"]);
 	});
 
 	test("each menu publishes one price per sold plan and interval, at trifoldLookupKey", () => {
 		const { menus, policy } = checkTrifoldCatalog();
+		const intervalsOf = {
+			std: ["month", "year"],
+			np: ["month"],
+		} as const;
 		for (const org of TRIFOLD_ORGS) {
 			const ops = menuToStripe({
 				schoolId: TRIFOLD_SCHOOL_IDS[org],
@@ -72,25 +88,29 @@ describe("the catalog, checked by tfd", () => {
 			const expected = paid
 				.filter((plan) => plan.sold)
 				.flatMap((plan) =>
-					(["month", "year"] as const).map((interval) =>
+					intervalsOf[org].map((interval) =>
 						trifoldLookupKey(org, plan.id, interval),
 					),
 				)
 				.sort();
 			expect(published).toEqual(expected);
 			expect(ops.some((op) => op.op.startsWith("coupon"))).toBe(false);
+			for (const key of published)
+				expect(key.startsWith(`tf_books_${org}_t_`)).toBe(true);
 		}
 		expect(trifoldLookupKey("std", "starter", "month")).toBe(
-			"b4u_tf-std_t_starter_month_2900_usd",
+			"tf_books_std_t_starter_month_2900_usd",
+		);
+		expect(trifoldLookupKey("np", "audited", "month")).toBe(
+			"tf_books_np_t_audited_month_7900_usd",
 		);
 	});
 
-	test("yearly prices charge the same number of months for every plan", () => {
+	test("standard yearly prices charge the same number of months for every plan", () => {
 		for (const plan of paid)
-			for (const org of TRIFOLD_ORGS)
-				expect(Math.round(plan.yearly[org] * 100)).toBe(
-					Math.round(plan.monthly[org] * 100) * TRIFOLD_ANNUAL_MONTHS,
-				);
+			expect(Math.round(plan.yearly * 100)).toBe(
+				Math.round(plan.monthly.std * 100) * TRIFOLD_ANNUAL_MONTHS,
+			);
 	});
 });
 
@@ -175,18 +195,27 @@ describe("the rendered page", () => {
 		);
 	});
 
-	test("pricing.md lists every catalog price, monthly and annual, standard and non-profit", () => {
+	test("pricing.md lists every catalog price: standard monthly and annual, non-profit monthly only", () => {
 		for (const plan of paid) {
 			const row = markdown
 				.split("\n")
 				.find((line) => line.startsWith(`| ${plan.name} |`));
-			const cells = (org: (typeof TRIFOLD_ORGS)[number]) => [
-				`${dollars(plan.monthly[org])}/mo`,
-				`${dollars(plan.yearly[org] / 12)}/mo, billed ${dollars(plan.yearly[org])} a year`,
+			const cells = [
+				plan.name,
+				`${dollars(plan.monthly.std)}/mo`,
+				`${dollars(plan.yearly / 12)}/mo, billed ${dollars(plan.yearly)} a year`,
+				`${dollars(plan.monthly.np)}/mo`,
 			];
 			expect(row).toBe(
-				`| ${[plan.name, ...cells("std"), ...cells("np")].join(" | ")} | ${count(plan.events)} (${PLANS.find((entry) => entry.id === plan.id)?.families.toLowerCase()}) |`,
+				`| ${cells.join(" | ")} | ${count(plan.events)} (${PLANS.find((entry) => entry.id === plan.id)?.families.toLowerCase()}) |`,
 			);
 		}
+	});
+
+	test("the FAQ says the annual and non-profit discounts don't stack", () => {
+		expect(markdown).toContain("Do the annual and non-profit discounts stack?");
+		expect(markdown).toContain(
+			"No. Verified non-profits and co-ops pay about half, billed monthly.",
+		);
 	});
 });

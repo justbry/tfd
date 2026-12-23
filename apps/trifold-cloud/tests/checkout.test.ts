@@ -8,7 +8,7 @@ import {
 } from "../src/billing/checkout";
 import { PUBLISHED } from "../src/billing/plans";
 import worker from "../src/index";
-import { fakeEnv } from "./fakes";
+import { fakeEnv, publishedLookupKey } from "./fakes";
 
 const API = "staging-api.trifold.app";
 const LEDGER = "staging-ledger.trifold.app";
@@ -110,11 +110,15 @@ describe("checkout input", () => {
 describe("the Checkout Session's parameters", () => {
 	test("subscription mode, the published price for the lookup key, tfd's metadata, return pages on the ledger host", () => {
 		const form = checkoutForm(
-			{ tier: "audited", interval: "year", org: "np", email: "a@b.org" },
+			{ tier: "audited", interval: "month", org: "np", email: "a@b.org" },
 			{ accountId: ACCOUNT, ledgerHost: LEDGER },
 		);
-		const lookupKey = trifoldLookupKey("np", "audited", "year");
-		expect(lookupKey).toBe("b4u_tf-np_t_audited_year_79000_usd");
+		// Checkout sells what was published: the key of the published menu, which is the catalog's once it is republished.
+		const lookupKey = publishedLookupKey("np", "audited", "month");
+		expect([
+			"b4u_tf-np_t_audited_month_7900_usd",
+			trifoldLookupKey("np", "audited", "month"),
+		]).toContain(lookupKey);
 		const priceId = PUBLISHED.schools["tf-np"]?.priceIds[lookupKey];
 		expect(priceId).toMatch(/^price_/);
 		expect(form).toMatchObject({
@@ -125,7 +129,7 @@ describe("the Checkout Session's parameters", () => {
 			"metadata[b4u_school]": "tf-np",
 			"metadata[family_id]": ACCOUNT,
 			"metadata[tier_id]": "audited",
-			"metadata[interval]": "year",
+			"metadata[interval]": "month",
 			"subscription_data[metadata][b4u_school]": "tf-np",
 			"subscription_data[metadata][family_id]": ACCOUNT,
 			"subscription_data[metadata][menu_version]": PUBLISHED.schools["tf-np"]
@@ -138,21 +142,24 @@ describe("the Checkout Session's parameters", () => {
 		expect(form.allow_promotion_codes).toBeUndefined();
 	});
 
-	test("every sold price is published, and the std menu publishes under tf-std", () => {
-		for (const org of ["std", "np"] as const)
-			for (const tier of ["starter", "audited"])
-				for (const interval of ["month", "year"] as const) {
+	test("every published price is sold, and the std menu publishes under tf-std", () => {
+		for (const org of ["std", "np"] as const) {
+			const school = PUBLISHED.schools[org === "std" ? "tf-std" : "tf-np"];
+			for (const tier of school?.menu.tiers.filter((entry) => entry.public) ??
+				[])
+				for (const { interval } of tier.prices) {
 					const form = checkoutForm(
-						{ tier, interval, org },
+						{ tier: tier.id, interval, org },
 						{ accountId: ACCOUNT, ledgerHost: LEDGER },
 					);
 					expect(form["line_items[0][price]"]).toBe(
-						PUBLISHED.schools[org === "std" ? "tf-std" : "tf-np"]?.priceIds[
-							trifoldLookupKey(org, tier, interval)
+						school?.priceIds[
+							publishedLookupKey(org, tier.id, interval)
 						] as string,
 					);
 					expect(form.customer_email).toBeUndefined();
 				}
+		}
 	});
 });
 

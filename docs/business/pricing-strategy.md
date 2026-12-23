@@ -94,7 +94,7 @@ Verified 501(c) organizations (IRS determination letter or EIN check), churches 
 - Non-profits with gross receipts of $50,000 or less get the witness free on the Free plan, once it ships: up to about 66 countersigned receipts a month (Free's 200 credits at 3 credits each).
 - Donation acknowledgments use no credits; board, member and auditor seats are unlimited.
 - Add-on packs ($15–25/mo): the non-profit pack (donation acknowledgments, restricted funds, grant reports, a Form 990 package) and the co-op pack (member capital accounts, patronage allocation, 1099-PATR export).
-- Whether the annual discount stacks with the non-profit price is open; the recommendation is that it doesn't (`business-plan.md` §12). The draft pricing page and the site's FAQ stack them today.
+- The annual discount doesn't stack with the non-profit price (owner, 2026-12-23; `business-plan.md` §12 item 4). Non-profit prices are billed monthly only; a non-profit that wants annual billing pays the standard annual price.
 - Airtight has no non-profit pricing; this is a clear difference.
 
 ## 4c. Accounting firms

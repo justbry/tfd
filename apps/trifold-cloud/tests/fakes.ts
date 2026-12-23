@@ -1,7 +1,15 @@
 import type { Database } from "bun:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { R2BucketBinding } from "../../../packages/atm/src/cloud.ts";
+import {
+	lookupKeyOf,
+	tierPriceKey,
+} from "../../../packages/atm/src/billing/stripe-menu.ts";
+import type {
+	Interval,
+	R2BucketBinding,
+} from "../../../packages/atm/src/cloud.ts";
+import { type Org, PUBLISHED, SCHOOL_OF } from "../src/billing/plans";
 import { splitStatements } from "../src/do-sql";
 import type {
 	CloudEnv,
@@ -426,3 +434,29 @@ export const feeRoutes =
 			};
 		return null;
 	};
+
+/**
+ * The lookup key of a published price, from the menu `src/published-plans.json` holds (its prefix and amount): the key
+ * the Worker's checkout and webhook handler use. It differs from `trifoldLookupKey` (the catalog's) until the catalog is
+ * published again (`PUBLISHED_IS_STALE` in publish-plans.test.ts).
+ */
+export const publishedLookupKey = (
+	org: Org,
+	tierId: string,
+	interval: Interval,
+): string => {
+	const schoolId = SCHOOL_OF[org];
+	const menu = PUBLISHED.schools[schoolId]?.menu;
+	const price = menu?.tiers
+		.find((tier) => tier.id === tierId)
+		?.prices.find((entry) => entry.interval === interval);
+	if (!(menu && price))
+		throw new Error(`no published ${interval} price for ${schoolId} ${tierId}`);
+	return lookupKeyOf(
+		schoolId,
+		tierPriceKey(tierId, interval),
+		price.amount,
+		menu.currency,
+		menu.lookupKeyPrefix,
+	);
+};

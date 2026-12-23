@@ -1335,6 +1335,32 @@ describe("subscription events", () => {
 		expect(s.rows).toEqual([]);
 	});
 
+	test("with a lookupKeyPrefix, an unknown item under that prefix or b4u_ is refused; another business's is left alone", () => {
+		const prefixed: Menu = { ...menu, lookupKeyPrefix: "tf_books_std" };
+		for (const lookupKey of [
+			"tf_books_std_t_ghost_month_100_usd",
+			"b4u_sch_vol_t_ghost_month_100_usd",
+		]) {
+			const s = store(prefixed);
+			const r = s.handle(
+				sub({ items: [{ lookupKey, interval: "month" }] }),
+				T0 + 20_000,
+			);
+			expect([lookupKey, r.refused?.reason]).toEqual([
+				lookupKey,
+				"unmatched_line",
+			]);
+		}
+		const s = store(prefixed);
+		const r = s.handle(
+			sub({
+				items: [{ lookupKey: "acme_t_ghost_month_100_usd", interval: "month" }],
+			}),
+			T0 + 20_000,
+		);
+		expect(r.refused).toBeUndefined();
+	});
+
 	test("events of one second do not undo a more final status, in either order", () => {
 		const at = T0 + DAY;
 		const created = sub({

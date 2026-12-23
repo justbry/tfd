@@ -150,14 +150,19 @@ describe("build output", () => {
 		}
 	});
 
-	test("pricing.md shows monthly, annual and non-profit prices", () => {
+	test("pricing.md shows monthly, annual and non-profit prices, with no non-profit annual price", () => {
 		const pricing = read("pricing.md");
 		for (const plan of PLANS.filter((entry) => entry.price.std > 0)) {
 			expect(pricing).toContain(`| ${plan.name} | $${plan.price.std}/mo |`);
 			expect(pricing).toContain(
-				`billed $${(plan.price.np * ANNUAL_MONTHS_CHARGED).toLocaleString("en-US")} a year`,
+				`billed $${(plan.price.std * ANNUAL_MONTHS_CHARGED).toLocaleString("en-US")} a year`,
 			);
+			const row = pricing
+				.split("\n")
+				.find((line) => line.startsWith(`| ${plan.name} |`));
+			expect(row?.split("billed").length).toBe(2);
 		}
+		expect(pricing).not.toContain("Non-profit, annual");
 	});
 
 	test("_headers marks every mirror as markdown and noindex", () => {

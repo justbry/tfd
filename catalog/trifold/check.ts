@@ -84,7 +84,7 @@ export function checkTrifoldCatalog(): {
 	return { menus, policy };
 }
 
-/** The Stripe lookup key of a paid plan's price, as tfd's `menuToStripe` publishes it. */
+/** The Stripe lookup key of a paid plan's price, as tfd's `menuToStripe` publishes it: `tf_books_<org>_t_<tier>_<interval>_<cents>_<currency>`. */
 export function trifoldLookupKey(
 	org: TrifoldOrg,
 	tierId: string,
@@ -103,6 +103,7 @@ export function trifoldLookupKey(
 		tierPriceKey(tierId, interval),
 		price.amount,
 		menu.currency,
+		menu.lookupKeyPrefix,
 	);
 }
 
