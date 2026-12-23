@@ -4,6 +4,17 @@
  * and point their canonical here.
  */
 export const SITE_ORIGIN = "https://books.trifold.app";
+
+/**
+ * Keep the whole site out of search engines (owner, 2026-12-23: "hide it from search engines"; Books isn't marketed yet).
+ * While true: src/app.html gives every page, the 404 fallback included, `<meta name="robots" content="noindex,
+ * nofollow">`; static/_headers sends `X-Robots-Tag: noindex, nofollow` for every path; and robots.txt still allows
+ * crawling (a crawler blocked by robots.txt never sees the noindex, and already-indexed pages stay listed) but names no
+ * sitemap. To be indexed again, set it to false and remove those two lines from src/app.html and the `/*` block of
+ * static/_headers (tests/search-hidden.test.ts holds the three together).
+ */
+export const HIDDEN_FROM_SEARCH = true;
+export const HIDDEN_ROBOTS = "noindex, nofollow";
 export const SITE_NAME = "Trifold";
 export const DEFAULT_DESCRIPTION =
 	"Books that show their work. Every Stripe payment becomes a signed receipt your families can check, and every sealed month shows any later change.";

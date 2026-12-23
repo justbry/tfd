@@ -3,7 +3,11 @@
 # since a browser enforces both. Inline styles are allowed (component style attributes). No third-party origins.
 # connect-src/form-action are 'self': the early-access form posts to PUBLIC_FORM_ENDPOINT, which is /api/early-access,
 # served by the apex Worker on this origin (apps/trifold-apex). mailto: stays for builds without an endpoint.
+# X-Robots-Tag: the whole site is hidden from search engines while HIDDEN_FROM_SEARCH (src/lib/config.ts) is true
+# (owner, 2026-12-23). The trifold-apex Worker in front of books.trifold.app passes this header through. robots.txt
+# still allows crawling, so crawlers see it. Remove the line when HIDDEN_FROM_SEARCH goes false.
 /*
+  X-Robots-Tag: noindex, nofollow
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self' mailto:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -31,9 +35,9 @@
 /favicon.svg
   Cache-Control: public, max-age=86400
 
-# Agent files (scripts/agent-files.ts). llms.txt stays indexable; llms-full.txt and the .md mirrors repeat the pages,
-# so they're noindex. Each mirror's block is appended to build/_headers by that script, since the mirrors follow the
-# pages and competitors.
+# Agent files (scripts/agent-files.ts). llms-full.txt and the .md mirrors repeat the pages, so they're noindex on their
+# own; llms.txt is noindex only while the whole site is (the /* block above). Each mirror's block is appended to
+# build/_headers by that script, since the mirrors follow the pages and competitors.
 /llms.txt
   Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=3600
