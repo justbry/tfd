@@ -637,7 +637,7 @@ export const PRICING_FAQ = [
 	},
 	{
 		q: "Do the annual and non-profit discounts stack?",
-		a: "Yes. Annual billing is ten months' price for twelve months, applied to whichever price you qualify for.",
+		a: "No. Verified non-profits and co-ops pay about half, billed monthly. Annual billing (two months free) is at the standard price. Pick whichever costs you less.",
 	},
 	{
 		q: "Does the Audited plan mean my books are audited?",

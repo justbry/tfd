@@ -13,13 +13,13 @@ import {
 const dollars = (amount: number) =>
 	`$${Math.round(amount).toLocaleString("en-US")}`;
 
-function priceCells(monthly: number): [string, string] {
-	if (monthly === 0) return ["$0", "$0"];
+const monthlyCell = (monthly: number) =>
+	monthly === 0 ? "$0" : `${dollars(monthly)}/mo`;
+
+function annualCell(monthly: number): string {
+	if (monthly === 0) return "$0";
 	const yearly = monthly * ANNUAL_MONTHS_CHARGED;
-	return [
-		`${dollars(monthly)}/mo`,
-		`${dollars(yearly / 12)}/mo, billed ${dollars(yearly)} a year`,
-	];
+	return `${dollars(yearly / 12)}/mo, billed ${dollars(yearly)} a year`;
 }
 
 const featureText = (raw: Feature) => {
@@ -33,9 +33,7 @@ const featureText = (raw: Feature) => {
 
 export function plansMarkdown(): string {
 	const rows = PLANS.map((plan) => {
-		const [stdMonthly, stdAnnual] = priceCells(plan.price.std);
-		const [npMonthly, npAnnual] = priceCells(plan.price.np);
-		return `| ${plan.name} | ${stdMonthly} | ${stdAnnual} | ${npMonthly} | ${npAnnual} | ${plan.events.toLocaleString("en-US")} (${plan.families.toLowerCase()}) |`;
+		return `| ${plan.name} | ${monthlyCell(plan.price.std)} | ${annualCell(plan.price.std)} | ${monthlyCell(plan.price.np)} | ${plan.events.toLocaleString("en-US")} (${plan.families.toLowerCase()}) |`;
 	});
 	const plans = PLANS.map(
 		(plan) =>
@@ -44,8 +42,8 @@ export function plansMarkdown(): string {
 	const side = SIDE_PLANS.map((plan) => `### ${plan.name}\n\n${plan.body}`);
 	return [
 		"## Plans",
-		`Every planned price, in USD. Annual billing charges ${ANNUAL_MONTHS_CHARGED} months for 12. Non-profit and co-op prices are for verified 501(c) organizations and cooperatives.`,
-		"| Plan | Monthly | Annual | Non-profit, monthly | Non-profit, annual | Ledger events a month |\n| --- | --- | --- | --- | --- | --- |\n" +
+		`Every planned price, in USD. Annual billing charges ${ANNUAL_MONTHS_CHARGED} months for 12. Non-profit and co-op prices are for verified 501(c) organizations and cooperatives, billed monthly only: the two discounts don't stack, so a non-profit picks its monthly price or standard annual billing.`,
+		"| Plan | Monthly | Annual | Non-profit, monthly only | Ledger events a month |\n| --- | --- | --- | --- | --- |\n" +
 			rows.join("\n"),
 		...plans,
 		...side,

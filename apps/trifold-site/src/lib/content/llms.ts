@@ -8,11 +8,11 @@ export const LLMS_SUMMARY =
 	"Books that show their work: every Stripe payment becomes balanced books and a signed receipt anyone can check for free, and every month is sealed so a later change shows.";
 
 const paid = PLANS.filter((plan) => plan.price.std > 0);
-const prices = `Free, ${paid.map((plan) => `${plan.name} $${plan.price.std}`).join(", ")} a month (non-profit and co-op: ${paid
+const prices = `Free, ${paid.map((plan) => `${plan.name} $${plan.price.std}`).join(", ")} a month (non-profit and co-op, billed monthly only: ${paid
 	.map((plan) => `${plan.name} $${plan.price.np}`)
 	.join(
 		", ",
-	)}); annual billing charges ${ANNUAL_MONTHS_CHARGED} months for 12. Audited is early access: its countersignature ("Witnessed by Trifold"), auditor portal, compliance pack and daily Stripe matching are all Next`;
+	)}); annual billing charges ${ANNUAL_MONTHS_CHARGED} months for 12 at the standard price, and doesn't stack with the non-profit price. Audited is early access: its countersignature ("Witnessed by Trifold"), auditor portal, compliance pack and daily Stripe matching are all Next`;
 
 export const LLMS_FACTS = [
 	"Trifold is the company and hosted service behind tfd, an engine for US schools, studios and non-profits paid through Stripe.",

@@ -29,10 +29,6 @@
 				{
 					"interval": "month",
 					"amount": 1500
-				},
-				{
-					"interval": "year",
-					"amount": 15000
 				}
 			],
 			"grants": [
@@ -57,10 +53,6 @@
 				{
 					"interval": "month",
 					"amount": 3900
-				},
-				{
-					"interval": "year",
-					"amount": 39000
 				}
 			],
 			"grants": [
@@ -85,10 +77,6 @@
 				{
 					"interval": "month",
 					"amount": 7900
-				},
-				{
-					"interval": "year",
-					"amount": 79000
 				}
 			],
 			"grants": [
