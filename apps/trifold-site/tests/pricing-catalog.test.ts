@@ -45,10 +45,11 @@ describe("the catalog, checked by tfd", () => {
 		}
 	});
 
-	test("the non-profit menu differs from the standard one only in its prices", () => {
+	test("the non-profit menu differs from the standard one only in its prices and lookup-key prefix", () => {
 		const withoutPrices = (org: (typeof TRIFOLD_ORGS)[number]) =>
 			JSON.stringify({
 				...TRIFOLD_MENUS[org],
+				lookupKeyPrefix: undefined,
 				tiers: TRIFOLD_MENUS[org].tiers.map((tier) => ({
 					...tier,
 					prices: [],
@@ -94,9 +95,14 @@ describe("the catalog, checked by tfd", () => {
 				.sort();
 			expect(published).toEqual(expected);
 			expect(ops.some((op) => op.op.startsWith("coupon"))).toBe(false);
+			for (const key of published)
+				expect(key.startsWith(`tf_books_${org}_t_`)).toBe(true);
 		}
 		expect(trifoldLookupKey("std", "starter", "month")).toBe(
-			"b4u_tf-std_t_starter_month_2900_usd",
+			"tf_books_std_t_starter_month_2900_usd",
+		);
+		expect(trifoldLookupKey("np", "audited", "month")).toBe(
+			"tf_books_np_t_audited_month_7900_usd",
 		);
 	});
 

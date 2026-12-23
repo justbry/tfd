@@ -734,13 +734,18 @@ export const portalConfigOf = (
 	ids: PortalConfigIds,
 ): Record<string, string> | null => stripeMenu.portalConfigOf(menu, ids);
 
-/** The lookup key that names a Stripe price for life. */
+/**
+ * The lookup key that names a Stripe price for life. `lookupKeyPrefix` replaces the default `b4u_<first 8 of schoolId>`
+ * head (see `MenuToStripeInput.lookupKeyPrefix`).
+ */
 export const lookupKeyOf = (
 	schoolId: string,
 	priceKey: string,
 	amount: number,
 	currency: string,
-): string => stripeMenu.lookupKeyOf(schoolId, priceKey, amount, currency);
+	lookupKeyPrefix?: string,
+): string =>
+	stripeMenu.lookupKeyOf(schoolId, priceKey, amount, currency, lookupKeyPrefix);
 
 /** A subscription's state as the membership shows it. */
 export const subscriptionStatus = (

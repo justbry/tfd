@@ -35,6 +35,8 @@ export type CatalogTier = {
 export type CatalogMenu = {
 	currency: string;
 	timeZone: string;
+	/** What every Stripe lookup key of the menu starts with (`TRIFOLD_LOOKUP_KEY_PREFIXES`). */
+	lookupKeyPrefix?: string;
 	features: {
 		id: string;
 		name: string;
@@ -65,13 +67,29 @@ export const TRIFOLD_FREE: {
 } = freeJson as { id: string; name: string; grants: CatalogGrant[] };
 
 /**
- * The school id each menu is published under. tfd's lookup keys carry its first eight characters and its products are
- * found again by it, so the two menus need ids that differ there: one Stripe account holds both.
+ * The school id each menu is published under: its products are found again by it (`b4u_school` metadata), its checkouts
+ * and webhooks carry it, and its books live under it, so the two menus need different ids: one Stripe account holds both.
  */
 export const TRIFOLD_SCHOOL_IDS: Record<TrifoldOrg, string> = {
 	std: "tf-std",
 	np: "tf-np",
 };
+
+/**
+ * What each menu's Stripe lookup keys start with (owner, 2026-12-23): `tf_books_<org>`, e.g.
+ * `tf_books_std_t_starter_month_2900_usd`. `tf_space_` is Trifold Spaces' (its catalog lives outside tfd), and tfd
+ * refuses it as a prefix.
+ */
+export const TRIFOLD_LOOKUP_KEY_PREFIXES: Record<TrifoldOrg, string> = {
+	std: "tf_books_std",
+	np: "tf_books_np",
+};
+
+for (const org of TRIFOLD_ORGS)
+	if (TRIFOLD_MENUS[org].lookupKeyPrefix !== TRIFOLD_LOOKUP_KEY_PREFIXES[org])
+		throw new Error(
+			`Trifold catalog: the ${org} menu's lookupKeyPrefix is not ${TRIFOLD_LOOKUP_KEY_PREFIXES[org]}`,
+		);
 
 /** The feature ids the plans grant. Event limits are soft: the hosted product suggests an upgrade, it never blocks. */
 export const EVENTS_FEATURE = "events";

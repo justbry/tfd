@@ -750,6 +750,14 @@ export type Menu = {
 	 * before the first sale.
 	 */
 	holderPrefixes?: Record<string, string>;
+	/**
+	 * What every Stripe lookup key of the menu starts with, in place of `b4u_` and the first eight characters of the school
+	 * id: Trifold Books' menus use `tf_books_std` and `tf_books_np`. Absent: the keys tfd has always made. 1 to 40
+	 * lowercase letters, digits, `_` and `-`; `tf_space` is reserved. Changing it is a new price for every item (the old
+	 * ones are archived on the next publish). Product and price metadata (`b4u_school`, `b4u_key`, ...) and coupon ids keep
+	 * their names whatever the prefix.
+	 */
+	lookupKeyPrefix?: string;
 };
 
 /**

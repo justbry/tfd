@@ -1,6 +1,5 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { trifoldLookupKey } from "../../../catalog/trifold/check.ts";
 import {
 	HANDLER_DDL,
 	signStripePayload,
@@ -23,6 +22,7 @@ import {
 	fakeStripeApi,
 	feeRoutes,
 	memoryR2Binding,
+	publishedLookupKey,
 } from "./fakes";
 
 const API = "staging-api.trifold.app";
@@ -34,7 +34,7 @@ const ACCOUNT = "tfa_0123456789abcdef0123456789abcdef";
 /** A recorded-shape invoice.paid for Starter, monthly, as Stripe sends it after a Trifold checkout (test mode). */
 const starterPaid = (school = "tf-std", eventId = "evt_books_1") => {
 	const org = school === "tf-std" ? "std" : "np";
-	const lookupKey = trifoldLookupKey(org, "starter", "month");
+	const lookupKey = publishedLookupKey(org, "starter", "month");
 	const amount = PUBLISHED.schools[school]?.menu.tiers.find(
 		(tier) => tier.id === "starter",
 	)?.prices[0]?.amount as number;

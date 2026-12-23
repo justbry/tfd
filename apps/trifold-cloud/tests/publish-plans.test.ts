@@ -7,6 +7,15 @@ import {
 } from "../scripts/publish-plans";
 import { PUBLISHED } from "../src/billing/plans";
 
+/**
+ * True while `src/published-plans.json` is a publish of an older catalog, before the owner runs
+ * `bun scripts/publish-plans.ts` (test mode) again. It holds the 2026-11-08 test-mode publish: `b4u_tf-*` lookup keys
+ * and a non-profit menu with yearly prices. The catalog has since moved to `tf_books_*` keys and a monthly-only
+ * non-profit menu (2026-12-23); only a real test-mode run can write the new price ids, so none are made up. Set it to
+ * false once the republished file is committed: the test below then holds the file to the catalog again.
+ */
+const PUBLISHED_IS_STALE = true;
+
 /** A test-mode Stripe in memory: products searched by metadata, prices listed by lookup key. */
 const fakeStripe = (livemode = false) => {
 	const products: Record<string, unknown>[] = [];
@@ -85,7 +94,7 @@ const fakeStripe = (livemode = false) => {
 };
 
 describe("publishing Trifold's menus to Stripe test mode", () => {
-	test("the first publish makes two products and four prices per school; a rerun makes nothing and writes the same file", async () => {
+	test("the first publish makes two products per school, four prices for std and two (monthly only) for np; a rerun makes nothing and writes the same file", async () => {
 		const stripe = fakeStripe();
 		const first = await publishPlans({
 			stripe: stripe.call,
@@ -93,17 +102,21 @@ describe("publishing Trifold's menus to Stripe test mode", () => {
 			stripeAccount: "acct_test",
 		});
 		expect(stripe.products.length).toBe(4);
-		expect(stripe.prices.length).toBe(8);
+		expect(stripe.prices.length).toBe(6);
 		expect(Object.keys(first.schools)).toEqual(["tf-std", "tf-np"]);
 		expect(first.schools["tf-std"]?.products).toEqual({
 			"t:audited": expect.stringMatching(/^prod_/),
 			"t:starter": expect.stringMatching(/^prod_/),
 		});
 		expect(Object.keys(first.schools["tf-std"]?.priceIds ?? {})).toEqual([
-			"b4u_tf-std_t_starter_month_2900_usd",
-			"b4u_tf-std_t_starter_year_29000_usd",
-			"b4u_tf-std_t_audited_month_14900_usd",
-			"b4u_tf-std_t_audited_year_149000_usd",
+			"tf_books_std_t_starter_month_2900_usd",
+			"tf_books_std_t_starter_year_29000_usd",
+			"tf_books_std_t_audited_month_14900_usd",
+			"tf_books_std_t_audited_year_149000_usd",
+		]);
+		expect(Object.keys(first.schools["tf-np"]?.priceIds ?? {})).toEqual([
+			"tf_books_np_t_starter_month_1500_usd",
+			"tf_books_np_t_audited_month_7900_usd",
 		]);
 		// No Pro (a draft) and no coupon (no member code).
 		expect(JSON.stringify(stripe.prices)).not.toContain("_pro_");
@@ -166,7 +179,33 @@ describe("publishing Trifold's menus to Stripe test mode", () => {
 		).rejects.toThrow("LIVE-mode");
 	});
 
-	test("the committed file is a test-mode publish of the current catalog", async () => {
+	test("republishing over the committed file archives its b4u_tf-* prices and makes the tf_books_* ones, on the same products", async () => {
+		const stripe = fakeStripe();
+		const lines: string[] = [];
+		const republished = await publishPlans({
+			stripe: stripe.call,
+			previous: PUBLISHED as PublishedPlans,
+			stripeAccount: PUBLISHED.stripeAccount,
+			log: (line) => lines.push(line),
+		});
+		const steps = lines.join("\n");
+		expect(steps).not.toContain("product.create");
+		for (const school of Object.values(PUBLISHED.schools))
+			for (const lookupKey of Object.keys(school.priceIds))
+				if (PUBLISHED_IS_STALE) {
+					expect(lookupKey.startsWith("b4u_tf-")).toBe(true);
+					expect(steps).toContain(`price.archive ${lookupKey}`);
+				}
+		for (const [schoolId, school] of Object.entries(republished.schools)) {
+			expect(school.products).toEqual(
+				PUBLISHED.schools[schoolId]?.products as Record<string, string>,
+			);
+			for (const lookupKey of Object.keys(school.priceIds))
+				expect(lookupKey.startsWith(`tf_books_${school.org}_t_`)).toBe(true);
+		}
+	});
+
+	test("the committed file is a test-mode publish of the current catalog, unless marked stale", async () => {
 		expect(PUBLISHED.livemode).toBe(false);
 		const stripe = fakeStripe();
 		const fresh: PublishedPlans = await publishPlans({
@@ -174,6 +213,13 @@ describe("publishing Trifold's menus to Stripe test mode", () => {
 			previous: null,
 			stripeAccount: PUBLISHED.stripeAccount,
 		});
+		const current = Object.entries(fresh.schools).every(
+			([schoolId, school]) =>
+				PUBLISHED.schools[schoolId]?.menuVersion === school.menuVersion,
+		);
+		// Stale must be said: a stale file not marked fails, and so does a mark left after the republish.
+		expect(current).toBe(!PUBLISHED_IS_STALE);
+		if (PUBLISHED_IS_STALE) return;
 		for (const [schoolId, school] of Object.entries(fresh.schools)) {
 			const committed = PUBLISHED.schools[schoolId];
 			expect(committed?.menuVersion).toBe(school.menuVersion);

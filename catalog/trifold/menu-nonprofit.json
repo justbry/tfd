@@ -1,6 +1,7 @@
 {
 	"currency": "usd",
 	"timeZone": "America/New_York",
+	"lookupKeyPrefix": "tf_books_np",
 	"features": [
 		{
 			"id": "events",
