@@ -1,7 +1,7 @@
 {
 	"title": "tfd commerce: the tfd/commerce library and the tfd catalog CLI",
 	"ui": false,
-	"revision": 3,
+	"revision": 4,
 	"status": "draft",
 	"approvedRevision": null,
 	"revisions": [
@@ -19,6 +19,11 @@
 			"rev": 3,
 			"at": "2026-12-23T20:00:00Z",
 			"summary": "Owner: \"use tf_books_ and tf_space_ lookup keys\". One prefix per catalog (heno_, hbt_, tf_books_, tf_space_), two-segment prefixes allowed, b4u_ reserved for B4 Uni school billing, no key with another catalog's prefix, no overlapping prefixes; objects stamped tfd_prefix; new keys carry amount and currency. Fixtures: tf -> tf_space with amounts, new tf_books. New R-22 (lookupKeyOf prefix parameter is a separate PR) and AC-19."
+		},
+		{
+			"rev": 4,
+			"at": "2026-12-23T21:00:00Z",
+			"summary": "Owner: trifold-books is Books' Space; it is not listed on any pricing page. Catalog field listed (default true), pricingItems(catalog), tf_books fixture listed:false. New R-23, AC-20; A8 accepted."
 		}
 	],
 	"clarity": {
@@ -114,8 +119,8 @@
 		},
 		{
 			"id": "A8",
-			"text": "Trifold Books has its own Space (placeholder id trifold-books, books.trifold.app); if it shares the trifold Space instead, tfd_prefix still keeps the two catalogs apart.",
-			"status": "open"
+			"text": "Trifold Books has its own Space, trifold-books (books.trifold.app), and is not listed on any pricing page.",
+			"status": "accepted"
 		}
 	],
 	"scope": [
@@ -183,7 +188,7 @@
 	"rules": [
 		{
 			"id": "R-1",
-			"text": "Catalog schema. `CatalogSchema` matches the site export v3 `catalog` block: `prefix`, `currency`, `menuVersion`, `items[]` (`lookupKey`, `kind` `one_time`\\|`subscription`, `interval` `month`\\|`year` required for and only for subscriptions, `amount` in minor units, `name`, `grants[]`, optional `schedule: \"consent-auto-renew\"`), `coupons[]` (`id`, exactly one of `amountOff` or `percentOff`, `duration` `once`\\|`repeating`\\|`forever`, `durationInMonths` only with `repeating`, `appliesTo[]` lookup keys, optional `redeemBy` date, optional `codes[]` promotion-code texts), `giftItems[]`, and optional `confirmed` (default `false`). Unknown fields are refused. The validator is precompiled at build, like 0.12.1's, so no code is generated at run time. (Card R-22)"
+			"text": "Catalog schema. `CatalogSchema` matches the site export v3 `catalog` block: `prefix`, `currency`, `menuVersion`, `items[]` (`lookupKey`, `kind` `one_time`\\|`subscription`, `interval` `month`\\|`year` required for and only for subscriptions, `amount` in minor units, `name`, `grants[]`, optional `schedule: \"consent-auto-renew\"`), `coupons[]` (`id`, exactly one of `amountOff` or `percentOff`, `duration` `once`\\|`repeating`\\|`forever`, `durationInMonths` only with `repeating`, `appliesTo[]` lookup keys, optional `redeemBy` date, optional `codes[]` promotion-code texts), `giftItems[]`, optional `confirmed` (default `false`), and optional `listed` (default `true`; r4). Unknown fields are refused. The validator is precompiled at build, like 0.12.1's, so no code is generated at run time. (Card R-22)"
 		},
 		{
 			"id": "R-2",
@@ -268,6 +273,10 @@
 		{
 			"id": "R-22",
 			"text": "`lookupKeyOf` stays school billing's (r3). `tfd/commerce` never calls `lookupKeyOf`: catalog keys come from the export. A separate tfd PR (branch `t3/books-no-discount-stacking`) makes `lookupKeyOf`'s prefix a parameter that defaults to `b4u`, so buzz-school's keys are unchanged; this spec does not change that code."
+		},
+		{
+			"id": "R-23",
+			"text": "Unlisted catalogs (r4). A catalog with `\"listed\": false` is sold only through direct checkout links and is never shown on a pricing page. `tfd/commerce` exports `pricingItems(catalog)`, which returns `[]` for an unlisted catalog; pricing pages (trifold.app/pricing and any site's) build from it, never from `catalog.items` directly. Checkout, the portal, publish and reconcile are unaffected. Trifold Books (`trifold-books`, prefix `tf_books`) is unlisted."
 		}
 	],
 	"acceptance": [
@@ -346,6 +355,10 @@
 		{
 			"id": "AC-19",
 			"text": "`tfd catalog check` fails `foreign_prefix` for a `tf_books_…` key in the `tf_space` catalog (and the reverse), fails for any catalog with prefix `b4u` or `b4u_…`, and fails `prefix_overlap` for a `tf` catalog on an account holding `tfd_prefix=tf_space` objects. A `tf_space` plan never touches an object stamped `tfd_prefix=tf_books`, even within the same Space."
+		},
+		{
+			"id": "AC-20",
+			"text": "`pricingItems` returns `[]` for the `tf_books` fixture (`\"listed\": false`) and every item for the other three; `checkoutParams` still accepts a `tf_books_…` item. (Not the card spec's AC-20.)"
 		}
 	],
 	"risks": [

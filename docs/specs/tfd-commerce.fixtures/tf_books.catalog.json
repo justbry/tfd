@@ -8,6 +8,7 @@
 		"currency": "usd",
 		"menuVersion": 1,
 		"confirmed": false,
+		"listed": false,
 		"items": [
 			{
 				"lookupKey": "tf_books_starter_monthly_1900_usd",
