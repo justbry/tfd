@@ -1,0 +1,63 @@
+{
+	"version": 3,
+	"space": "heirbloom",
+	"origin": "https://heirbloom.example",
+	"promos": [
+		{
+			"id": "heirbloom-checkup",
+			"kind": "discount",
+			"stripe": {
+				"coupons": ["hbt_checkup_winter_2026"],
+				"appliesTo": "plan"
+			}
+		}
+	],
+	"catalog": {
+		"prefix": "hbt",
+		"currency": "usd",
+		"menuVersion": 7,
+		"confirmed": false,
+		"items": [
+			{
+				"lookupKey": "hbt_seed",
+				"kind": "one_time",
+				"amount": 19500,
+				"name": "Seed plan (PLACEHOLDER)",
+				"grants": ["plan:seed"]
+			},
+			{
+				"lookupKey": "hbt_sprout",
+				"kind": "one_time",
+				"amount": 39500,
+				"name": "Sprout plan (PLACEHOLDER)",
+				"grants": ["plan:sprout"]
+			},
+			{
+				"lookupKey": "hbt_heirloom",
+				"kind": "one_time",
+				"amount": 79500,
+				"name": "Heirloom plan (PLACEHOLDER)",
+				"grants": ["plan:heirloom"]
+			},
+			{
+				"lookupKey": "hbt_checkup_annual",
+				"kind": "subscription",
+				"interval": "year",
+				"amount": 9500,
+				"name": "Annual checkup (PLACEHOLDER)",
+				"grants": ["checkup"],
+				"schedule": "consent-auto-renew"
+			}
+		],
+		"coupons": [
+			{
+				"id": "hbt_checkup_winter_2026",
+				"amountOff": 7000,
+				"duration": "once",
+				"appliesTo": ["hbt_checkup_annual"],
+				"redeemBy": "2026-12-31"
+			}
+		],
+		"giftItems": ["plan:seed", "plan:sprout", "plan:heirloom"]
+	}
+}

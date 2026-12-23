@@ -1,0 +1,41 @@
+{
+	"version": 3,
+	"space": "trifold-books",
+	"origin": "https://books.trifold.app",
+	"promos": [],
+	"catalog": {
+		"prefix": "tf_books",
+		"currency": "usd",
+		"menuVersion": 1,
+		"confirmed": false,
+		"listed": false,
+		"items": [
+			{
+				"lookupKey": "tf_books_starter_monthly",
+				"kind": "subscription",
+				"interval": "month",
+				"amount": 1900,
+				"name": "Books Starter, monthly (PLACEHOLDER)",
+				"grants": ["books:starter"]
+			},
+			{
+				"lookupKey": "tf_books_starter_annual",
+				"kind": "subscription",
+				"interval": "year",
+				"amount": 19000,
+				"name": "Books Starter, yearly (PLACEHOLDER)",
+				"grants": ["books:starter"]
+			},
+			{
+				"lookupKey": "tf_books_audited_monthly",
+				"kind": "subscription",
+				"interval": "month",
+				"amount": 14900,
+				"name": "Books Audited, monthly (PLACEHOLDER)",
+				"grants": ["books:audited"]
+			}
+		],
+		"coupons": [],
+		"giftItems": []
+	}
+}

@@ -6,8 +6,13 @@ tfd (this package) is source-available. Each file falls under one of these licen
 |---|---|---|
 | The engine and CLI: everything in this package not listed below | **FSL-1.1-ALv2** (Functional Source License 1.1, Apache 2.0 future license) | `LICENSE.md` |
 | The receipt and seal format and their verifier: `schema/receipt.v1.json`, `schema/receipt.v2.json`, `schema/seal.v1.json`, `docs/receipts.md`, `src/ledger/receipt.ts`, `src/ledger/seal.ts`, `src/ledger/sign.ts`, `src/ledger/util.ts`, `src/generated/shape.validator.ts` (their shape check, generated from the three schemas by `schema/validators-build.ts`) | **Apache-2.0** | `LICENSES/Apache-2.0.txt` |
+| The commerce library `tfd/commerce`: everything under `src/commerce/` (decided 2026-12-23; the code is not written yet) | **Apache-2.0** | `LICENSES/Apache-2.0.txt` |
 | The receipt test vectors: `tests/golden/receipt/`, `tests/golden/receipt-v2/` | **CC0-1.0** (public domain) | `LICENSES/CC0-1.0.txt` |
 | Autumn's code this package builds on and bundles into `dist/` (`@autumn/balance-engine`, `@autumn/shared` and their dependencies), and the promissory-note engine `tfd-notes` (`packages/tfd-notes`), which `tfd note` bundles and which stays Apache-2.0 | **Apache-2.0**; Autumn's code unchanged from upstream | `LICENSES/Apache-2.0.txt`; see `UPSTREAM.md` at the repo root, and `packages/tfd-notes/LICENSE` |
+
+## Why commerce is Apache-2.0
+
+`tfd/commerce` turns a site's catalog into Stripe products and prices, builds Checkout and portal sessions, and reduces subscription events to entitlements. Trifold, which is AGPL, imports it, and so can any seller. The owner made it Apache-2.0 on 2026-12-23 so that AGPL code can bundle it without a licence conflict. Like the verifier, it must not import an FSL file: it imports nothing from `src/billing/` or `src/ledger/`, and a test will walk its imports (SPDX header first, then `REUSE.toml`) once the code exists. Everything else in this package, including the balance-engine wrapper, the ledger, the webhook handler and school billing, stays FSL. Released versions keep the licence they shipped with. See `docs/specs/tfd-commerce.md` (R-21) at the repo root.
 
 ## What FSL allows
 
