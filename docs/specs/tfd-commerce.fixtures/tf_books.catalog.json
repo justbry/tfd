@@ -11,7 +11,7 @@
 		"listed": false,
 		"items": [
 			{
-				"lookupKey": "tf_books_starter_monthly_1900_usd",
+				"lookupKey": "tf_books_starter_monthly",
 				"kind": "subscription",
 				"interval": "month",
 				"amount": 1900,
@@ -19,7 +19,7 @@
 				"grants": ["books:starter"]
 			},
 			{
-				"lookupKey": "tf_books_starter_annual_19000_usd",
+				"lookupKey": "tf_books_starter_annual",
 				"kind": "subscription",
 				"interval": "year",
 				"amount": 19000,
@@ -27,7 +27,7 @@
 				"grants": ["books:starter"]
 			},
 			{
-				"lookupKey": "tf_books_audited_monthly_14900_usd",
+				"lookupKey": "tf_books_audited_monthly",
 				"kind": "subscription",
 				"interval": "month",
 				"amount": 14900,

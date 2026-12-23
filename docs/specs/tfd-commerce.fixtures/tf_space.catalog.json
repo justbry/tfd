@@ -10,7 +10,7 @@
 		"confirmed": false,
 		"items": [
 			{
-				"lookupKey": "tf_space_monthly_800_usd",
+				"lookupKey": "tf_space_monthly",
 				"kind": "subscription",
 				"interval": "month",
 				"amount": 800,
@@ -18,7 +18,7 @@
 				"grants": ["space:active"]
 			},
 			{
-				"lookupKey": "tf_space_annual_8000_usd",
+				"lookupKey": "tf_space_annual",
 				"kind": "subscription",
 				"interval": "year",
 				"amount": 8000,
@@ -26,7 +26,7 @@
 				"grants": ["space:active"]
 			},
 			{
-				"lookupKey": "tf_space_founding_annual_6000_usd",
+				"lookupKey": "tf_space_founding_annual",
 				"kind": "subscription",
 				"interval": "year",
 				"amount": 6000,
@@ -34,7 +34,7 @@
 				"grants": ["space:active", "badge:founding"]
 			},
 			{
-				"lookupKey": "tf_space_shop_monthly_1500_usd",
+				"lookupKey": "tf_space_shop_monthly",
 				"kind": "subscription",
 				"interval": "month",
 				"amount": 1500,

@@ -1,7 +1,7 @@
 {
 	"title": "tfd commerce: the tfd/commerce library and the tfd catalog CLI",
 	"ui": false,
-	"revision": 4,
+	"revision": 5,
 	"status": "draft",
 	"approvedRevision": null,
 	"revisions": [
@@ -24,6 +24,11 @@
 			"rev": 4,
 			"at": "2026-12-23T21:00:00Z",
 			"summary": "Owner: trifold-books is Books' Space; it is not listed on any pricing page. Catalog field listed (default true), pricingItems(catalog), tf_books fixture listed:false. New R-23, AC-20; A8 accepted."
+		},
+		{
+			"rev": 5,
+			"at": "2026-12-23T22:00:00Z",
+			"summary": "Owner: stable lookup keys. R-5 is one rule for every catalog (transfer_lookup_key, archive old price); fixtures drop amounts from keys; tf_shop_monthly -> tf_space_shop_monthly; R-22 explains why lookupKeyOf (school menus, Books in test mode) keeps amounts; trifold-offers R-4 updated."
 		}
 	],
 	"clarity": {
@@ -204,7 +209,7 @@
 		},
 		{
 			"id": "R-5",
-			"text": "Prices never change in place; new keys carry the amount (r3). A new catalog's price keys end with the amount and currency (`tf_space_monthly_800_usd`), and `check` fails when that suffix disagrees with the item's `amount` or `currency` (`key_amount_mismatch`). A changed amount is therefore a new key: the new price is created and the old one archived; existing subscribers keep the old price. Keys adopted without that suffix (Heirbloom's live `hbt_seed`) keep their key: a changed amount there is a new price created with `transfer_lookup_key=true`, and the old price is archived. A changed name or grants is a product update. An item dropped from the catalog archives its prices and then its product. Nothing is ever deleted."
+			"text": "Prices never change in place; keys stay stable (r5). A lookup key names an item's *current* price (`tf_space_monthly`, `hbt_seed`), never its amount. A changed amount, currency or interval is a new price created with `transfer_lookup_key=true`, and the old price is archived in the same plan; existing subscribers keep the old price. The price id is the immutable record: events, receipts and reconcile use price ids, never keys, for history. Coupons' `appliesTo`, promos and checkout links keep working across a price change because they name the key. A changed name or grants is a product update. An item dropped from the catalog archives its prices and then its product. Nothing is ever deleted."
 		},
 		{
 			"id": "R-6",
@@ -264,7 +269,7 @@
 		},
 		{
 			"id": "R-20",
-			"text": "Fixtures. Four example catalogs, each a v3 site export with `\"confirmed\": false` and every amount marked as a placeholder: `heno` (`heno_`), `hbt` (`hbt_`, Heirbloom's adopted keys, no amount suffix), `tf_space` (Trifold Spaces) and `tf_books` (Trifold Books). The Trifold keys carry the amount (r3): `tf_space_monthly_800_usd`, `tf_space_annual_8000_usd`, `tf_space_founding_annual_6000_usd`, `tf_space_shop_monthly_1500_usd`; `tf_books_starter_monthly_1900_usd`, `tf_books_audited_monthly_14900_usd`. The founding offer is its own price, not a forever coupon (trifold-offers R-4). They live in `docs/specs/tfd-commerce.fixtures/` now and move to `packages/atm/fixtures/commerce/` when the code is built."
+			"text": "Fixtures. Four example catalogs, each a v3 site export with `\"confirmed\": false` and every amount marked as a placeholder: `heno` (`heno_`), `hbt` (`hbt_`, Heirbloom's adopted keys, no amount suffix), `tf_space` (Trifold Spaces) and `tf_books` (Trifold Books). The Trifold keys are stable (r5): `tf_space_monthly`, `tf_space_annual`, `tf_space_founding_annual`, `tf_space_shop_monthly`; `tf_books_starter_monthly`, `tf_books_starter_annual`, `tf_books_audited_monthly`. The founding offer is its own price, not a forever coupon (trifold-offers R-4). They live in `docs/specs/tfd-commerce.fixtures/` now and move to `packages/atm/fixtures/commerce/` when the code is built."
 		},
 		{
 			"id": "R-21",
@@ -272,7 +277,7 @@
 		},
 		{
 			"id": "R-22",
-			"text": "`lookupKeyOf` stays school billing's (r3). `tfd/commerce` never calls `lookupKeyOf`: catalog keys come from the export. A separate tfd PR (branch `t3/books-no-discount-stacking`) makes `lookupKeyOf`'s prefix a parameter that defaults to `b4u`, so buzz-school's keys are unchanged; this spec does not change that code."
+			"text": "`lookupKeyOf` stays school billing's (r3, r5). `tfd/commerce` never calls `lookupKeyOf`: catalog keys come from the export and are stable (R-5). `lookupKeyOf` puts the amount in the key because `menuToStripe` diffs against the previous menu, not against Stripe; that stays true for school menus. A separate tfd PR (branch `t3/books-no-discount-stacking`) makes `lookupKeyOf`'s prefix a parameter that defaults to `b4u`, so buzz-school's keys are unchanged; this spec does not change that code. Books publishes through that menu path today, in Stripe test mode only; when it moves to `tfd/commerce` its catalog uses the stable `tf_books_*` keys and the test-mode menu prices are archived."
 		},
 		{
 			"id": "R-23",
@@ -290,7 +295,7 @@
 		},
 		{
 			"id": "AC-3",
-			"text": "Changing the amount of an item whose key carries the amount plans a create under the new key and an archive of the old price; on an adopted key without the suffix it plans a create with `transfer_lookup_key=true` and an archive. `check` fails `key_amount_mismatch` when a key's amount or currency suffix disagrees with the item. No op deletes anything."
+			"text": "Changing an item's amount plans one price create with `transfer_lookup_key=true` under the same key and one archive of the old price, for a new key (`tf_space_monthly`) and an adopted one (`hbt_seed`) alike. A coupon whose `appliesTo` names the key needs no change. No op deletes anything."
 		},
 		{
 			"id": "AC-4",
@@ -342,7 +347,7 @@
 		},
 		{
 			"id": "AC-16",
-			"text": "The `tf_space` fixture's founding offer is the price `tf_space_founding_annual_6000_usd`; no coupon in either Trifold fixture has `duration: \"forever\"`; every Trifold key ends with its amount and currency."
+			"text": "The `tf_space` fixture's founding offer is the price `tf_space_founding_annual`; no coupon in either Trifold fixture has `duration: \"forever\"`; no Trifold key contains an amount."
 		},
 		{
 			"id": "AC-17",
