@@ -145,6 +145,19 @@ function audienceProblems(m: Menu): string[] {
 	return bad;
 }
 
+/**
+ * Lookup-key prefixes no tfd menu may use: `tf_space` belongs to Trifold Spaces' own catalog, which tfd does not publish,
+ * so a tfd key can never be taken for one of its prices. `validateMenu` refuses a menu that names one, and `lookupKeyOf`
+ * throws on one.
+ */
+export const RESERVED_LOOKUP_KEY_PREFIXES: readonly string[] = ["tf_space"];
+
+/** The reserved prefix a lookup-key prefix starts with, or null. */
+export const reservedLookupKeyPrefix = (prefix: string): string | null =>
+	RESERVED_LOOKUP_KEY_PREFIXES.find((reserved) =>
+		prefix.startsWith(reserved),
+	) ?? null;
+
 /** Why a pay-what-you-can add-on is not one: dotted paths. */
 function payWhatYouCanProblems(
 	addon: Menu["addons"][number],
@@ -174,6 +187,12 @@ function crossProblems(m: Menu): { bad: string[]; messages: string[] } {
 	const bad: string[] = audienceProblems(m);
 	const messages: string[] = [];
 	if (!validTimeZone(m.timeZone)) bad.push("timeZone");
+	// A reserved prefix (tf_space) names keys of a catalog tfd does not publish.
+	if (
+		m.lookupKeyPrefix !== undefined &&
+		reservedLookupKeyPrefix(m.lookupKeyPrefix) !== null
+	)
+		bad.push("lookupKeyPrefix");
 	if (dup(m.features.map((f) => f.id))) bad.push("features");
 	for (const problem of commodityProblems(m.features)) {
 		bad.push(problem.path);

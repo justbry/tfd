@@ -242,7 +242,7 @@
     <details><summary>Who qualifies for non-profit &amp; co-op pricing?</summary>
       <p>US 501(c) organizations (we check your IRS determination letter or EIN), and cooperatives (we check your articles or bylaws). Non-profits with gross receipts of $50,000 or less get the witness free on the Free plan once it ships: up to about 66 countersigned receipts a month (Free's 200 credits at 3 each).</p></details>
     <details><summary>Do the annual and non-profit discounts stack?</summary>
-      <p>Yes. Annual billing is ten months' price for twelve months, applied to whichever price you qualify for.</p></details>
+      <p>No. Verified non-profits and co-ops pay about half, billed monthly. Annual billing (two months free) is at the standard price. Pick whichever costs you less.</p></details>
     <details><summary>What will "Audited" mean? Is it an audit?</summary>
       <p>It isn't an audit; it makes your books audit-ready. Once it ships, Trifold will countersign each receipt and monthly seal and log it publicly, which proves Trifold saw that exact record at that time and that nobody changed it afterwards. It doesn't prove the money moved or that the books are complete. That makes your auditor's job faster, not unnecessary.</p></details>
     <details><summary>Can I self-host for free?</summary>
@@ -390,7 +390,7 @@
     const standard = price.std;
     const monthly = price[state.org];
     if (standard === 0) return { amount: "$0", per: "", struck: "", billing: "Free forever" };
-    const annual = state.period === "annual";
+    const annual = state.period === "annual" && state.org === "std";
     const effective = annual ? (monthly * ANNUAL_MONTHS_CHARGED) / 12 : monthly;
     const discounted = Math.round(effective) < standard;
     return {
@@ -482,13 +482,16 @@
 
   function renderNote() {
     document.getElementById("np-note").innerHTML = state.org === "np"
-      ? "<strong>Non-profit &amp; co-op pricing</strong> for verified 501(c) organizations and cooperatives. Under $50K a year? The witness is free on the Free plan, once it ships."
+      ? "<strong>Non-profit &amp; co-op pricing</strong> for verified 501(c) organizations and cooperatives, billed monthly. It doesn't stack with annual billing, which is at the standard price. Under $50K a year? The witness is free on the Free plan, once it ships."
       : "";
   }
 
   function render() {
     document.body.classList.toggle("np", state.org === "np");
-    for (const button of document.querySelectorAll("[data-period]")) button.setAttribute("aria-pressed", String(button.dataset.period === state.period));
+    for (const button of document.querySelectorAll("[data-period]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.period === state.period));
+      button.disabled = state.org === "np" && button.dataset.period === "annual";
+    }
     for (const button of document.querySelectorAll("[data-org]")) button.setAttribute("aria-pressed", String(button.dataset.org === state.org));
     renderNote();
     renderEstimator();
@@ -502,6 +505,8 @@
     if (!button) return;
     if (button.dataset.period) state.period = button.dataset.period;
     if (button.dataset.org) state.org = button.dataset.org;
+    // Non-profit prices are monthly only: the annual and non-profit discounts don't stack.
+    if (state.org === "np") state.period = "monthly";
     render();
   });
   document.getElementById("families").addEventListener("input", (event) => {

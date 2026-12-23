@@ -15,7 +15,17 @@
  *   lookup key, so changing a tier's `quantities` publishes nothing.
  */
 import { createHash } from "node:crypto";
-import { holderInAudience, quantitiesOf } from "./menu.js";
+import {
+	holderInAudience,
+	quantitiesOf,
+	reservedLookupKeyPrefix,
+} from "./menu.js";
+
+export {
+	RESERVED_LOOKUP_KEY_PREFIXES,
+	reservedLookupKeyPrefix,
+} from "./menu.js";
+
 import type {
 	AddonEvery,
 	BillingPolicy,
@@ -57,14 +67,36 @@ type Wanted = {
 const usable = (amount: unknown): amount is number =>
 	typeof amount === "number" && Number.isInteger(amount) && amount > 0;
 
-/** A price's lookup key names the school, the item, the interval, the amount and the currency: a changed amount is a new price, an unchanged one is found again. */
+/** What `menu.lookupKeyPrefix` may be (the menu schema says the same): lowercase letters, digits, `_` and `-`. */
+const LOOKUP_KEY_PREFIX = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+
+/**
+ * A price's lookup key names the school, the item, the interval, the amount and the currency: a changed amount is a new
+ * price, an unchanged one is found again. It starts with `b4u_` and the first eight characters of the school id, or with
+ * `lookupKeyPrefix` (the menu's `lookupKeyPrefix`) when given: `tf_books_std` gives `tf_books_std_t_starter_month_2900_usd`.
+ * Throws on a prefix the menu schema would refuse or a reserved one.
+ */
 export const lookupKeyOf = (
 	schoolId: string,
 	priceKey: string,
 	amount: number,
 	currency: string,
-): string =>
-	`b4u_${schoolId.slice(0, 8)}_${priceKey.replace(/:/g, "_")}_${amount}_${currency}`;
+	lookupKeyPrefix?: string,
+): string => {
+	if (lookupKeyPrefix !== undefined) {
+		if (!LOOKUP_KEY_PREFIX.test(lookupKeyPrefix))
+			throw new Error(
+				`lookup key prefix ${JSON.stringify(lookupKeyPrefix)} must be 1 to 40 lowercase letters, digits, _ and -`,
+			);
+		const reserved = reservedLookupKeyPrefix(lookupKeyPrefix);
+		if (reserved)
+			throw new Error(
+				`lookup key prefix ${JSON.stringify(lookupKeyPrefix)} is reserved: ${reserved}_ keys belong to a catalog tfd does not publish`,
+			);
+	}
+	const head = lookupKeyPrefix ?? `b4u_${schoolId.slice(0, 8)}`;
+	return `${head}_${priceKey.replace(/:/g, "_")}_${amount}_${currency}`;
+};
 
 /** `t:<tierId>:<interval>` or `a:<addonId>:<every>`: the menu's name for a price, before the amount and currency are added. */
 export const tierPriceKey = (tierId: string, interval: Interval): string =>
@@ -105,7 +137,13 @@ function wantedOf(schoolId: string, menu: Menu): Wanted[] {
 				const priceKey = tierPriceKey(t.id, p.interval);
 				return {
 					priceKey,
-					lookupKey: lookupKeyOf(schoolId, priceKey, p.amount, menu.currency),
+					lookupKey: lookupKeyOf(
+						schoolId,
+						priceKey,
+						p.amount,
+						menu.currency,
+						menu.lookupKeyPrefix,
+					),
 					amount: p.amount,
 					every: p.interval,
 				};
@@ -145,6 +183,7 @@ function wantedOf(schoolId: string, menu: Menu): Wanted[] {
 						priceKey,
 						a.price.amount,
 						menu.currency,
+						menu.lookupKeyPrefix,
 					),
 					amount: a.price.amount,
 					every: a.price.every,
@@ -184,17 +223,27 @@ export function menuLineItems(
 						tierPriceKey(t.id, p.interval),
 						p.amount,
 						menu.currency,
+						menu.lookupKeyPrefix,
 					),
 					{ kind: "tier", tierId: t.id, interval: p.interval },
 				);
 	for (const a of menu.addons)
 		if (usable(a.price.amount))
-			add(lookupKeyOf(schoolId, addonKeyOf(a), a.price.amount, menu.currency), {
-				kind: "addon",
-				addonId: a.id,
-				interval: a.price.every === "once" ? null : a.price.every,
-				...(a.gift ? { gift: a.gift } : {}),
-			});
+			add(
+				lookupKeyOf(
+					schoolId,
+					addonKeyOf(a),
+					a.price.amount,
+					menu.currency,
+					menu.lookupKeyPrefix,
+				),
+				{
+					kind: "addon",
+					addonId: a.id,
+					interval: a.price.every === "once" ? null : a.price.every,
+					...(a.gift ? { gift: a.gift } : {}),
+				},
+			);
 	return out;
 }
 
@@ -462,6 +511,7 @@ export function checkoutParams(input: CheckoutInput): CheckoutResult {
 			tierPriceKey(tier.id, interval),
 			price.amount,
 			menu.currency,
+			menu.lookupKeyPrefix,
 		),
 		quantity,
 	};
@@ -483,7 +533,13 @@ export function checkoutParams(input: CheckoutInput): CheckoutResult {
 		if (a.price.payWhatYouCan)
 			return { ok: false, reason: "addon_sold_alone", addonId: id };
 		lines.push(
-			lookupKeyOf(schoolId, addonKeyOf(a), a.price.amount, menu.currency),
+			lookupKeyOf(
+				schoolId,
+				addonKeyOf(a),
+				a.price.amount,
+				menu.currency,
+				menu.lookupKeyPrefix,
+			),
 		);
 	}
 	// One code per checkout (Stripe refuses `discounts` and `allow_promotion_codes` together, and takes one code).
@@ -595,6 +651,7 @@ export function oneTimeCheckoutParams(
 				addonKeyOf(addon),
 				addon.price.amount,
 				menu.currency,
+				menu.lookupKeyPrefix,
 			),
 		);
 	}

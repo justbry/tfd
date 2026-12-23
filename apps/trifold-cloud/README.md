@@ -92,6 +92,13 @@ account: it is answered 200 `other_school` and books nothing. A refund is matche
 it from the payment intent, so such a business sets `payment_intent_data.metadata.b4u_school`), and a dispute by reading
 its charge.
 
+**Republish needed (2026-12-23).** `src/published-plans.json` still holds the 2026-11-08 test-mode publish: `b4u_tf-*`
+lookup keys and non-profit yearly prices. The catalog now has `tf_books_*` keys and a monthly-only non-profit menu.
+Until the owner republishes, the Worker keeps selling what that file holds, and `tests/publish-plans.test.ts` marks the
+file stale (`PUBLISHED_IS_STALE`). One test-mode run (below) archives the `b4u_tf-*` prices, makes the `tf_books_*`
+ones on the same products (found again by `b4u_key` and `b4u_school`), and rewrites the file; then set
+`PUBLISHED_IS_STALE` to false and commit both.
+
 ```sh
 bun scripts/publish-plans.ts --dry-run   # then without --dry-run; commit src/published-plans.json and deploy
 env -u CLOUDFLARE_API_TOKEN bunx wrangler@4.90.0 secret put STRIPE_SECRET_KEY --env staging < ~/.config/trifold/stripe-test-checkout.key

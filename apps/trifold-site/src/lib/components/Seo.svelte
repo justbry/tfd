@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { page } from "$app/state";
-	import { DEFAULT_DESCRIPTION, OG_IMAGE, SITE_NAME, SITE_ORIGIN } from "#lib/config";
+	import {
+		DEFAULT_DESCRIPTION,
+		HIDDEN_FROM_SEARCH,
+		OG_IMAGE,
+		SITE_NAME,
+		SITE_ORIGIN,
+	} from "#lib/config";
 
 	let {
 		title,
@@ -11,6 +17,8 @@
 
 	const fullTitle = $derived(title === SITE_NAME ? title : `${title} · ${SITE_NAME}`);
 	const url = $derived(`${SITE_ORIGIN}${page.url.pathname === "/" ? "/" : page.url.pathname}`);
+	/** While the site is hidden from search, src/app.html gives every page noindex, nofollow; otherwise only pages that ask. */
+	const robots = $derived(!HIDDEN_FROM_SEARCH && noindex ? "noindex" : null);
 	/** The page's markdown mirror, written after the build by scripts/agent-files.ts. */
 	const markdownUrl = $derived(`${SITE_ORIGIN}${page.url.pathname === "/" ? "/index" : page.url.pathname}.md`);
 </script>
@@ -20,7 +28,7 @@
 	<meta name="description" content={description} />
 	<link rel="canonical" href={url} />
 	{#if markdown}<link rel="alternate" type="text/markdown" href={markdownUrl} />{/if}
-	{#if noindex}<meta name="robots" content="noindex" />{/if}
+	{#if robots}<meta name="robots" content={robots} />{/if}
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content={SITE_NAME} />
 	<meta property="og:title" content={fullTitle} />

@@ -138,6 +138,8 @@ Assumptions, not forecasts. Unit economics, costs and the model's inputs are in 
 
 **Realized ARPU (the base case): about $60.** About 40% of schools are non-profits or co-ops at about half price (× 0.80), and about 15% pay annually with two months free (× 0.975): $76.50 × 0.80 × 0.975 ≈ $59.70. Partner and referral discounts take a little more in their first year.
 
+The two discounts don't stack (owner, 2026-12-23), so they no longer compound as this calculation assumes: a non-profit pays its monthly price or the standard annual price, never both; the ~$60 is kept as an approximation.
+
 **By year**, because the plans arrive in phases:
 
 | | Year 1 | Year 2 | Year 3 |
@@ -246,7 +248,7 @@ The one list of open decisions. Other docs link here.
 1. **Payer identity and erasure on receipts (blocks the wedge).** State programs need who paid and per-child lines; signed receipts hold no personal data today, and erasure must not break them. Options: keep personal data out of hashed fields, or delete keys instead of editing events (`packages/atm/ROADMAP.md`, `packages/atm/docs/receipts.md`). Decide with the other receipt decisions there: key id format, refunds, disputes, when to seal.
 2. **The paid line beyond Audited.** Whether daily Stripe matching or Rifo are paid-only.
 3. **Final prices,** after experiment A.
-4. **Discount stacking.** Whether the annual and non-profit discounts stack. Recommendation: they don't. The draft pricing page and the site's FAQ stack them today.
+4. **Discount stacking. Decided (owner, 2026-12-23): they don't stack.** A verified non-profit or co-op pays the non-profit monthly price or standard annual billing, never both; the non-profit menu (`catalog/trifold/menu-nonprofit.json`) is monthly only.
 5. **The Witness API's free allowance.** The API is for platforms and issuers, not a cheap substitute for Audited for a single school. Whether the first 500 receipts a month stay free, and for whom (`pricing-strategy.md` §4).
 6. **Accountants and cash.** Whether accountants stay cash-free, or get cash with the Idaho and Utah disclosures (`go-to-market.md` §4).
 7. **Firm program prices:** Practice, Practice Pro, wholesale per plan, and the firm client discount (20% for the first year is a placeholder).

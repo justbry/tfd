@@ -22,8 +22,14 @@
 	let period = $state<"monthly" | "annual">("monthly");
 	let org = $state<Org>("std");
 
+	/** Non-profit prices are monthly only: the annual and non-profit discounts don't stack. */
+	function chooseOrg(next: Org) {
+		org = next;
+		if (next === "np") period = "monthly";
+	}
+
 	onMount(() => {
-		if (new URLSearchParams(location.search).get("org") === "np") org = "np";
+		if (new URLSearchParams(location.search).get("org") === "np") chooseOrg("np");
 	});
 
 	const dollars = (amount: number) => `$${Math.round(amount).toLocaleString("en-US")}`;
@@ -32,7 +38,7 @@
 		const standard = price.std;
 		const monthly = price[org];
 		if (standard === 0) return { amount: "$0", per: "", struck: "", billing: "Free, planned" };
-		const annual = period === "annual";
+		const annual = period === "annual" && org === "std";
 		const effective = annual ? (monthly * ANNUAL_MONTHS_CHARGED) / 12 : monthly;
 		return {
 			amount: dollars(effective),
@@ -85,14 +91,20 @@
 			}}
 		>
 			<ToggleGroup.Item value="monthly">Monthly</ToggleGroup.Item>
-			<ToggleGroup.Item value="annual">Annually <span class={pill}>2 months free</span></ToggleGroup.Item>
+			<ToggleGroup.Item
+				value="annual"
+				disabled={org === "np"}
+				title={org === "np" ? "Non-profit prices are billed monthly only" : undefined}
+				class="data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+				>Annually <span class={pill}>2 months free</span></ToggleGroup.Item
+			>
 		</ToggleGroup.Root>
 		<ToggleGroup.Root
 			type="single"
 			aria-label="Organization type"
 			value={org}
 			onValueChange={(value) => {
-				if (value) org = value as Org;
+				if (value) chooseOrg(value as Org);
 			}}
 		>
 			<ToggleGroup.Item value="std">For-profit</ToggleGroup.Item>
@@ -102,8 +114,8 @@
 	<p class="text-center text-[15px] font-semibold">{PROMISE}</p>
 	<p class="mx-auto mt-1.5 min-h-[22px] max-w-[720px] text-center text-sm text-muted-foreground" aria-live="polite">
 		{#if org === "np"}
-			<strong class="text-foreground">Non-profit &amp; co-op pricing</strong> for verified 501(c) organizations and cooperatives.
-			Under $50K a year? You get Trifold's witness free on the Free plan, once it ships.
+			<strong class="text-foreground">Non-profit &amp; co-op pricing</strong> for verified 501(c) organizations and cooperatives,
+			billed monthly. It doesn't stack with annual billing, which is at the standard price. Under $50K a year? You get Trifold's witness free on the Free plan, once it ships.
 		{/if}
 	</p>
 

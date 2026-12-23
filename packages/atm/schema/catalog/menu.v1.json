@@ -36,6 +36,11 @@
 				"pattern": "^[a-z0-9][a-z0-9]{0,14}[_-]$"
 			}
 		},
+		"lookupKeyPrefix": {
+			"description": "What every Stripe lookup key of the menu starts with, in place of b4u_ and the first eight characters of the school id (e.g. tf_books_std gives tf_books_std_t_starter_month_2900_usd). Absent: the keys tfd has always made. Changing it is a new price for every item. Product and price metadata keep their b4u_ names. validateMenu refuses a reserved prefix (tf_space, Trifold Spaces' own catalog).",
+			"type": "string",
+			"pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+		},
 		"codes": {
 			"description": "Member discount codes (0.8.0): a percentage off membership tiers, never add-ons or gifts. Absent: none (policy.memberCode still names one). validateMenu checks that ids are unique, that codes are unique without regard to case and that tierIds name tiers.",
 			"type": "array",
