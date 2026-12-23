@@ -18,6 +18,14 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Trifold"
 SPDX-License-Identifier = "Apache-2.0"
 
+# tfd/commerce (docs/specs/tfd-commerce.md R-21; owner, 2026-12-23): Apache-2.0 from its first file. It must import no
+# FSL file; tests walk its import graph against this map.
+[[annotations]]
+path = "src/commerce/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Trifold"
+SPDX-License-Identifier = "Apache-2.0"
+
 [[annotations]]
 path = ["tests/golden/receipt/**", "tests/golden/receipt-v2/**"]
 precedence = "override"

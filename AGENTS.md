@@ -25,8 +25,9 @@ Decisions and rules for anyone, human or agent, working in this repo. Git and co
 | Part | License | Where |
 |---|---|---|
 | Autumn code this repo forks (`packages/balance-engine`, `shared`, and the rest of the upstream tree) | **Apache-2.0**, unchanged | `LICENSE`, `UPSTREAM.md` |
-| tfd engine and CLI (`packages/atm`, except the next two rows) | **FSL-1.1-ALv2**: source-available; no Competing Use; each release becomes Apache-2.0 two years after it ships | `packages/atm/LICENSE.md` |
+| tfd engine and CLI (`packages/atm`, except the next three rows) | **FSL-1.1-ALv2**: source-available; no Competing Use; each release becomes Apache-2.0 two years after it ships | `packages/atm/LICENSE.md` |
 | Receipt and seal format, spec and verifier (`schema/receipt.v1.json`, `schema/seal.v1.json`, `docs/receipts.md`, `src/ledger/{receipt,seal,sign,util}.ts`) | **Apache-2.0** | SPDX headers; `packages/atm/REUSE.toml` |
+| The commerce library `tfd/commerce` (`packages/atm/src/commerce/**`): catalog plan, adopt, checkout and portal parameters, subscription reducer. Apache-2.0 so AGPL Trifold can bundle it; must import no FSL file; decided 2026-12-23 (`docs/specs/tfd-commerce.md` R-21) | **Apache-2.0** | SPDX headers; `packages/atm/REUSE.toml`, `packages/atm/LICENSING.md` |
 | Receipt test vectors (`packages/atm/tests/golden/receipt/`) | **CC0-1.0** | `packages/atm/REUSE.toml` |
 | The website (`apps/trifold-site`): all of it, code, copy, design, images | **Proprietary**, all rights reserved | `apps/trifold-site/LICENSE` |
 | Trifold's plan catalog (`catalog/trifold`): its menus, policy and the code that reads them | **Proprietary**, all rights reserved | `catalog/trifold/LICENSE` |
@@ -44,7 +45,7 @@ Decisions and rules for anyone, human or agent, working in this repo. Git and co
 
 **Rules for code:**
 - A new file that implements receipt or seal *verification* or the format belongs with the Apache-2.0 files: give it an `SPDX-License-Identifier: Apache-2.0` header and add it to `LICENSING.md` and `REUSE.toml`. It must not import FSL code.
-- Apache-2.0 files under `packages/atm` must import only other Apache-2.0 files, or third-party packages.
+- Apache-2.0 files under `packages/atm` must import only other Apache-2.0 files, or third-party packages. That includes `src/commerce/`: it must not import `src/billing/`, `src/ledger/` (beyond its Apache-2.0 files) or anything else FSL.
 - `packages/verify` is Apache-2.0 throughout and must not import from `packages/atm`. Verification code the website needs goes there, not into `apps/trifold-site`, which keeps no Apache-2.0 files.
 - The website's build ships third-party code, so it writes `/licenses.txt` (`apps/trifold-site/third-party-notices.ts`) with every bundled package's license text; the legal page links to it.
 - `packages/tfd-notes` is Apache-2.0 throughout and must not import from `packages/atm` or any FSL code. `packages/atm` may import it (FSL code may use Apache-2.0 code), and so may `packages/verify-notes`. `packages/verify` itself never imports it (the website copies `packages/verify`, so it stays free of workspace dependencies). `packages/verify-notes` is Apache-2.0, may import `tfd-verify` and `tfd-notes`, and must not import `packages/atm`.

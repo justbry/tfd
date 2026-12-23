@@ -1,7 +1,7 @@
 {
 	"title": "tfd commerce: the tfd/commerce library and the tfd catalog CLI",
 	"ui": false,
-	"revision": 1,
+	"revision": 2,
 	"status": "draft",
 	"approvedRevision": null,
 	"revisions": [
@@ -9,15 +9,16 @@
 			"rev": 1,
 			"at": "2026-12-23T12:00:00Z",
 			"summary": "First draft from card r4 §2.0 (tfd is the commerce library and CLI); rules mapped to the card spec's R-22, R-26, AC-20 and AC-24"
+		},
+		{
+			"rev": 2,
+			"at": "2026-12-23T18:00:00Z",
+			"summary": "Owner answers Q1-Q3 for a simple, secure design: two keys per Space (runtime key with no catalog write; publish key held only by the owner), publish and adopt only by the owner at a terminal with no --yes, keys only from environment variables (key files dropped), and tfd/commerce Apache-2.0 under src/commerce/** with no FSL imports (new R-21, AC-17, AC-18). Commerce no longer builds on stripe-menu.ts, menu.ts, adopt.ts or policy.ts: their import closure reaches the FSL ledger and the balance engine."
 		}
 	],
 	"clarity": {
-		"score": 7.4,
+		"score": 8.2,
 		"weakest": [
-			{
-				"section": "Open questions",
-				"why": "key scope, who may publish and the licence are the owner's and change R-15, R-18 and the release"
-			},
 			{
 				"section": "Spec table",
 				"why": "reconcile --space reads Trifold state from a file; the Space DO export format is not specified yet"
@@ -25,6 +26,10 @@
 			{
 				"section": "Risks",
 				"why": "schema ownership between tfd and @trifold/sdk is a mitigation, not a decision"
+			},
+			{
+				"section": "Out of scope",
+				"why": "the card (§2.1 Publish button, §2.2 key scope) still needs updating to match r2"
 			}
 		]
 	},
@@ -39,7 +44,7 @@
 			],
 			"default": 1,
 			"why": "§2.2 widens the runtime key and overrides ledger decision 7; a separate publish key keeps the runtime key's write scope small.",
-			"answer": null
+			"answer": 1
 		},
 		{
 			"id": "Q2",
@@ -51,7 +56,7 @@
 			],
 			"default": 0,
 			"why": "Card §7 keeps every Publish to live Stripe with the owner; a TTY confirmation is the simplest way to hold that.",
-			"answer": null
+			"answer": 0
 		},
 		{
 			"id": "Q3",
@@ -63,7 +68,7 @@
 			],
 			"default": 0,
 			"why": "Card §2.0 assumes tfd is Apache-2.0; AGENTS.md says FSL. An AGPL program bundling FSL code needs a decision before Trifold pins a release.",
-			"answer": null
+			"answer": 0
 		}
 	],
 	"assumptions": [
@@ -91,6 +96,16 @@
 			"id": "A5",
 			"text": "buzz-school's school objects all carry metadata.b4u_key, so treating them as foreign is enough to keep them out of every Space's plan.",
 			"status": "open"
+		},
+		{
+			"id": "A6",
+			"text": "Stripe restricted keys can grant write on Products, Prices, Coupons, Promotion Codes and Billing Portal configurations without any write on Customers, Subscriptions or Refunds, and read on the catalog without write.",
+			"status": "open"
+		},
+		{
+			"id": "A7",
+			"text": "Every file in packages/atm's history has the owner as its only human author, so the owner can relicense any of it; checked for the 45 files in the closure of stripe-menu.ts, menu.ts, adopt.ts and policy.ts.",
+			"status": "accepted"
 		}
 	],
 	"scope": [
@@ -133,6 +148,21 @@
 			"id": "S8",
 			"text": "reconcile --trifold <url> reading GET /v1/entitlements",
 			"in": false
+		},
+		{
+			"id": "S9",
+			"text": "Trifold's /settings/commerce Publish button (v1 shows the diff and the CLI command)",
+			"in": false
+		},
+		{
+			"id": "S10",
+			"text": "Relicensing stripe-menu.ts, menu.ts, adopt.ts or policy.ts (their closure reaches the FSL ledger and the balance engine)",
+			"in": false
+		},
+		{
+			"id": "S11",
+			"text": "Apache-2.0 licence map for src/commerce/** (REUSE.toml, LICENSING.md, AGENTS.md)",
+			"in": true
 		}
 	],
 	"rules": [
@@ -182,7 +212,7 @@
 		},
 		{
 			"id": "R-12",
-			"text": "Worker-safe. `tfd/commerce` is `packages/atm/src/commerce.ts`, exported as `\"./commerce\"` in `package.json`. Its bundle (Wrangler-style, `nodejs_compat`) holds no `node:fs`, `node:path` or `node:child_process`, no DuckDB, no `src/index.ts`, no `@autumn/balance-engine`, no `eval` and no `new Function`. Functions that talk to Stripe take an injected client built on `fetch`, so the same code runs in the CLI and in a Worker."
+			"text": "Worker-safe. `tfd/commerce` is `packages/atm/src/commerce/index.ts`, exported as `\"./commerce\"` in `package.json`. Its bundle (Wrangler-style, `nodejs_compat`) holds no `node:fs`, `node:path` or `node:child_process`, no DuckDB, no `src/index.ts`, no `@autumn/balance-engine`, no `eval` and no `new Function`. Functions that talk to Stripe take an injected client built on `fetch`, so the same code runs in the CLI and in a Worker. The commerce code lives under `src/commerce/` (licence: R-21)."
 		},
 		{
 			"id": "R-13",
@@ -190,15 +220,15 @@
 		},
 		{
 			"id": "R-14",
-			"text": "`tfd catalog diff --space <s> --export <file>` reads Stripe and prints the plan (`--json` for the plan itself). It makes no Stripe write: every request it sends is a GET. A read-only restricted key is enough. Exit 0 nothing to do, 1 changes or conflicts, 2 bad input. (Card R-26, AC-24)"
+			"text": "`tfd catalog diff --space <s> --export <file>` reads Stripe and prints the plan (`--json` for the plan itself). It makes no Stripe write: every request it sends is a GET. It reads `TFD_STRIPE_KEY` (the runtime key, which can read the catalog) and never the publish key. Exit 0 nothing to do, 1 changes or conflicts, 2 bad input. (Card R-26, AC-24)"
 		},
 		{
 			"id": "R-15",
-			"text": "`tfd catalog publish --space <s> --export <file>` is the owner's step. It prints the plan, the account id and name, and the mode, then asks the owner to type the Space id (and `live` for a live key) on a terminal. It refuses without a TTY, refuses a plan with conflicts, refuses a live publish of a catalog with `confirmed: false` (trifold-offers R-1), and applies with `applyPlan`. A second run prints \"Nothing to publish\" and writes nothing. (Card R-22, R-26, AC-20, AC-24)"
+			"text": "`tfd catalog publish --space <s> --export <file>` is the owner's step and the only way a catalog reaches Stripe (Q2, r2). It prints the plan, the account id and name, and the mode, then asks the owner to type the Space id (and `live` for a live key) on a terminal. It has no `--yes` option and no other non-interactive path, so an agent or CI cannot publish. It refuses without a TTY, refuses a plan with conflicts, refuses a live publish of a catalog with `confirmed: false` (trifold-offers R-1), and applies with `applyPlan`. A second run prints \"Nothing to publish\" and writes nothing. (Card R-22, R-26, AC-20, AC-24)"
 		},
 		{
 			"id": "R-16",
-			"text": "`tfd catalog adopt --space <s> --export <file>` prints the adopt plan (R-8), mismatches and refusals, asks for the same confirmation as publish, and applies only metadata writes. (Card §2.4, R-26)"
+			"text": "`tfd catalog adopt --space <s> --export <file>` prints the adopt plan (R-8), mismatches and refusals, asks for the same confirmation as publish (TTY, typed Space id, no `--yes`), uses the publish key, and applies only metadata writes. (Card §2.4, R-26)"
 		},
 		{
 			"id": "R-17",
@@ -206,7 +236,7 @@
 		},
 		{
 			"id": "R-18",
-			"text": "Keys come only from the environment or a key file. The Stripe key is read from `TFD_STRIPE_KEY`, else from `$TFD_KEY_DIR/<space>.stripe` (default `~/.config/tfd/stripe/<space>.stripe`). A key file readable by group or others is refused. No option takes a key, and an option value that looks like a Stripe key (`sk_…`, `rk_…`) is refused with the value redacted. Output and errors show only the key's mode and last 4 characters. A live write (`publish`, `adopt`) needs a restricted `rk_live_` key. (Card R-26)"
+			"text": "Two keys per Space, only from environment variables (Q1, r2). The runtime key (`TFD_STRIPE_KEY`, and the key Trifold seals for the Space) is restricted to Checkout Sessions, Billing Portal sessions, Customers, Subscriptions, Invoices (read), Refunds, Webhook Endpoints, and *read* on Products, Prices, Coupons and Promotion Codes: it cannot change the catalog. The publish key (`TFD_STRIPE_PUBLISH_KEY`) is restricted to *write* on Products, Prices, Coupons, Promotion Codes and Billing Portal configurations, and nothing else; it lives only in the owner's password manager, injected per command (`op run -- tfd catalog publish …`), never in Trifold, CI or a file. `publish` and `adopt` read only the publish key; `check`, `diff` and `reconcile` never read it. Keys come only from those two environment variables: no option and no key file. An option value that looks like a Stripe key (`sk_…`, `rk_…`) is refused with the value redacted. Output and errors show only the key's mode and last 4 characters. A live write needs an `rk_live_` restricted key; an `sk_` key is refused for `publish` and `adopt`. (Card R-26)"
 		},
 		{
 			"id": "R-19",
@@ -215,6 +245,10 @@
 		{
 			"id": "R-20",
 			"text": "Fixtures. Three example catalogs, `heno`, `hbt` and `tf`, each a v3 site export with `\"confirmed\": false` and every amount marked as a placeholder. `tf` follows trifold-offers R-4: `tf_space_monthly`, `tf_space_annual`, `tf_space_founding_annual` and `tf_shop_monthly`, with the founding offer as its own price, not a forever coupon. They live in `docs/specs/tfd-commerce.fixtures/` now and move to `packages/atm/fixtures/commerce/` when the code is built."
+		},
+		{
+			"id": "R-21",
+			"text": "`tfd/commerce` is Apache-2.0 (Q3, owner 2026-12-23). Everything under `packages/atm/src/commerce/` is Apache-2.0: each file carries `SPDX-License-Identifier: Apache-2.0`, and `packages/atm/REUSE.toml` licenses `src/commerce/` as Apache-2.0 (declared in r2, before the code exists). The commerce entry and every file it imports, directly or through other files, are Apache-2.0. It imports no FSL file: nothing from tfd's own `src/billing/`, `src/ledger/` (except the Apache-2.0 files `LICENSING.md` lists), `src/handler/`, `src/engine.ts` or `src/types.ts`. By design it also imports no balance engine (`@autumn/balance-engine` is Apache-2.0, but R-11 and R-12 keep it out). Commerce does not reuse `stripe-menu.ts`, `menu.ts`, `adopt.ts` or `policy.ts`: their import closure reaches tfd's FSL ledger and, through `adopt.ts`, the balance engine (see the licence note below). The few small pieces commerce needs (form encoding for Stripe, an idempotency digest, the op shapes) are written fresh in `src/commerce/`. A test walks the import graph from `src/commerce/index.ts` and fails on any repo file that `REUSE.toml` does not license Apache-2.0. Third-party packages keep their own licences."
 		}
 	],
 	"acceptance": [
@@ -260,7 +294,7 @@
 		},
 		{
 			"id": "AC-11",
-			"text": "A bundle test for `src/commerce.ts`, like `tests/cloud-bundle.test.ts`, passes: only `node:crypto` and `node:util`, no `node:fs`, DuckDB, `src/index.ts` or `@autumn/balance-engine`, no `eval` and no `new Function`."
+			"text": "A bundle test for `src/commerce/index.ts`, like `tests/cloud-bundle.test.ts`, passes: only `node:crypto` and `node:util`, no `node:fs`, DuckDB, `src/index.ts` or `@autumn/balance-engine`, no `eval` and no `new Function`."
 		},
 		{
 			"id": "AC-12",
@@ -268,11 +302,11 @@
 		},
 		{
 			"id": "AC-13",
-			"text": "`tfd catalog publish` prints the plan and the account, applies nothing until the Space id is typed, refuses without a TTY, refuses a live publish of a `confirmed: false` catalog, and a second run prints \"Nothing to publish\" and sends no write."
+			"text": "`tfd catalog publish` prints the plan and the account, applies nothing until the Space id is typed, refuses without a TTY, has no `--yes` option, refuses a live publish of a `confirmed: false` catalog, and a second run prints \"Nothing to publish\" and sends no write."
 		},
 		{
 			"id": "AC-14",
-			"text": "An option value that looks like `sk_…` or `rk_…` is refused and not echoed. A key file readable by group or others is refused. No output or error contains more than the key's last 4 characters. A live publish with an `sk_live_` key is refused."
+			"text": "An option value that looks like `sk_…` or `rk_…` is refused and not echoed. No command reads a key file. `publish` and `adopt` read only `TFD_STRIPE_PUBLISH_KEY` and fail when it is unset, even if `TFD_STRIPE_KEY` is set; `check`, `diff` and `reconcile` never read `TFD_STRIPE_PUBLISH_KEY`. No output or error contains more than the key's last 4 characters. A live publish with an `sk_live_` key is refused."
 		},
 		{
 			"id": "AC-15",
@@ -281,6 +315,14 @@
 		{
 			"id": "AC-16",
 			"text": "The `tf` fixture's founding offer is the price `tf_space_founding_annual`; no coupon in it has `duration: \"forever\"`."
+		},
+		{
+			"id": "AC-17",
+			"text": "A licence test walks the import graph from `src/commerce/index.ts` and fails, naming the file and the chain that reached it, when any imported file in the repo is not Apache-2.0 in `packages/atm/REUSE.toml` or lacks the SPDX header. It also fails if the graph reaches `@autumn/balance-engine`, `src/ledger/`, `src/handler/` or `src/billing/`."
+		},
+		{
+			"id": "AC-18",
+			"text": "A fake Stripe client with the runtime key's permissions (it refuses catalog writes) can run `checkoutParams`, a portal session and `diff`, and every catalog write in `applyPlan` fails with it."
 		}
 	],
 	"risks": [
@@ -294,7 +336,7 @@
 			"id": "K2",
 			"text": "The restricted key can read the whole shared account",
 			"severity": "medium",
-			"mitigation": "Filter by ownership; print only conflict keys; key scope is Q1"
+			"mitigation": "Filter by ownership; print only conflict keys"
 		},
 		{
 			"id": "K3",
@@ -305,14 +347,26 @@
 		{
 			"id": "K4",
 			"text": "AGPL Trifold bundling FSL code",
-			"severity": "high",
-			"mitigation": "Decide Q3 before Trifold pins a release"
+			"severity": "medium",
+			"mitigation": "tfd/commerce is Apache-2.0 with no FSL imports, held by the licence test (R-21, AC-17)"
 		},
 		{
 			"id": "K5",
 			"text": "Agents publish without the owner",
 			"severity": "high",
-			"mitigation": "TTY confirmation by typing the Space id; Q2"
+			"mitigation": "No --yes, TTY only, agents never hold the publish key (R-15, R-18)"
+		},
+		{
+			"id": "K6",
+			"text": "A compromised Trifold server rewrites prices",
+			"severity": "high",
+			"mitigation": "Runtime key has no catalog write; only the owner's publish key does (R-18)"
+		},
+		{
+			"id": "K7",
+			"text": "Apache-2.0 commerce narrows what FSL protects",
+			"severity": "medium",
+			"mitigation": "Only src/commerce/ is permissive; engine, ledger, handler, school billing and CLI stay FSL (owner's call)"
 		}
 	],
 	"cardSpec": {
@@ -321,7 +375,8 @@
 			"R-22": ["R-1", "R-2", "R-3", "R-4", "R-6", "R-7", "R-8", "R-15", "R-19"],
 			"R-26": ["R-12", "R-13", "R-14", "R-15", "R-16", "R-17", "R-18"],
 			"AC-20": ["AC-2", "AC-4", "AC-5", "AC-6", "AC-13"],
-			"AC-24": ["AC-2", "AC-4", "AC-12", "AC-13"]
+			"AC-24": ["AC-2", "AC-4", "AC-12", "AC-13"],
+			"§2.0 licence": ["R-21"]
 		}
 	},
 	"progress": {
