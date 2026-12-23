@@ -736,7 +736,7 @@ export const portalConfigOf = (
 
 /**
  * The lookup key that names a Stripe price for life. `lookupKeyPrefix` replaces the default `b4u_<first 8 of schoolId>`
- * head (see `MenuToStripeInput.lookupKeyPrefix`).
+ * head (see `Menu.lookupKeyPrefix`).
  */
 export const lookupKeyOf = (
 	schoolId: string,

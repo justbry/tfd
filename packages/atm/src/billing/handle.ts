@@ -133,6 +133,13 @@ type Decision =
 
 const BILLING_LINE_PREFIX = "b4u_";
 
+/** A lookup key tfd made: `b4u_`, or the menu's own `lookupKeyPrefix`. A key of neither is another business's. */
+const oursKey = (lookupKey: string | null | undefined, menu: Menu): boolean =>
+	lookupKey != null &&
+	(lookupKey.startsWith(BILLING_LINE_PREFIX) ||
+		(menu.lookupKeyPrefix !== undefined &&
+			lookupKey.startsWith(`${menu.lookupKeyPrefix}_`)));
+
 /** The menu applied to the invoice's lines; refuses one of ours that the menu does not know. */
 const resolve = (
 	invoice: BillingInvoice,
@@ -158,7 +165,7 @@ const resolve = (
 			l.kind === "unknown" &&
 			l.amount > 0 &&
 			((l.lookupKey == null && !instalment) ||
-				l.lookupKey?.startsWith(BILLING_LINE_PREFIX)),
+				oursKey(l.lookupKey, input.menu)),
 	);
 	if (stray.length > 0)
 		return {
@@ -476,7 +483,7 @@ const decide = (
 					),
 				};
 			const menuItems = menuLineItems(holder.orgId, input.menu, input.priceIds);
-			// An item of ours (a b4u_ lookup key) that the menu does not know: the plan cannot be told, so say so.
+			// An item of ours (a b4u_ key, or one under the menu's lookupKeyPrefix) that the menu does not know: the plan cannot be told, so say so.
 			// A canceled one is not refused: its price may have left the menu since, and its credits must still lapse.
 			// Nor is an event about another subscription than the holder's: it changes nothing, so a refusal would only retry.
 			const decidesPlan =
@@ -487,7 +494,7 @@ const decide = (
 				(item) =>
 					!menuItems.has(item.priceId) &&
 					!(item.lookupKey && menuItems.has(item.lookupKey)) &&
-					item.lookupKey?.startsWith(BILLING_LINE_PREFIX),
+					oursKey(item.lookupKey, input.menu),
 			);
 			if (stray.length > 0)
 				return {

@@ -179,7 +179,7 @@ describe("publishing Trifold's menus to Stripe test mode", () => {
 		).rejects.toThrow("LIVE-mode");
 	});
 
-	test("republishing over the committed file archives its b4u_tf-* prices and makes the tf_books_* ones, on the same products", async () => {
+	test("republishing over the committed file keeps its products; while stale, it archives the b4u_tf-* prices and makes tf_books_* ones", async () => {
 		const stripe = fakeStripe();
 		const lines: string[] = [];
 		const republished = await publishPlans({
