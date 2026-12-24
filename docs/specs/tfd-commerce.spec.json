@@ -1,7 +1,7 @@
 {
 	"title": "tfd commerce: the tfd/commerce library and the tfd catalog CLI",
 	"ui": false,
-	"revision": 5,
+	"revision": 6,
 	"status": "draft",
 	"approvedRevision": null,
 	"revisions": [
@@ -29,6 +29,11 @@
 			"rev": 5,
 			"at": "2026-12-23T22:00:00Z",
 			"summary": "Owner: stable lookup keys. R-5 is one rule for every catalog (transfer_lookup_key, archive old price); fixtures drop amounts from keys; tf_shop_monthly -> tf_space_shop_monthly; R-22 explains why lookupKeyOf (school menus, Books in test mode) keeps amounts; trifold-offers R-4 updated. Review fixes: check is offline (missing_prefix, reserved b4u) while foreign_prefix and prefix_overlap come from the account in planCatalog; runtime key reads portal configurations; commerce imports nothing from src/ledger/; tfd_prefix in the ownership diagram, R-6 and AC-4; closure arrows corrected; card spec path now justbry/press. R-22 follows #121 (menu.lookupKeyPrefix; menu objects stay foreign via b4u_key)."
+		},
+		{
+			"rev": 6,
+			"at": "2026-12-23T22:30:00Z",
+			"summary": "Owner (2026-12-23, \"yes and yes\"): R-18's runtime key gains Subscription Schedules (write: create, list, retrieve, cancel, release) and PaymentIntents (read: the card for the schedule), the minimum Heirbloom's consented renewals use today (heirbloomtrusts.com checkup.ts); catalog writes stay excluded. AC-18 and the leaked-key edge case follow."
 		}
 	],
 	"clarity": {
@@ -257,7 +262,7 @@
 		},
 		{
 			"id": "R-18",
-			"text": "Two keys per Space, only from environment variables (Q1, r2). The runtime key (`TFD_STRIPE_KEY`, and the key Trifold seals for the Space) is restricted to Checkout Sessions, Billing Portal sessions, Customers, Subscriptions, Invoices (read), Refunds, Webhook Endpoints, and *read* on Products, Prices, Coupons, Promotion Codes and Billing Portal configurations (so `diff` can report portal changes): it cannot change the catalog. The publish key (`TFD_STRIPE_PUBLISH_KEY`) is restricted to *write* on Products, Prices, Coupons, Promotion Codes and Billing Portal configurations, and nothing else; it lives only in the owner's password manager, injected per command (`op run -- tfd catalog publish …`), never in Trifold, CI or a file. `publish` and `adopt` read only the publish key; `check`, `diff` and `reconcile` never read it. Keys come only from those two environment variables: no option and no key file. An option value that looks like a Stripe key (`sk_…`, `rk_…`) is refused with the value redacted. Output and errors show only the key's mode and last 4 characters. A live write needs an `rk_live_` restricted key; an `sk_` key is refused for `publish` and `adopt`. (Card R-26)"
+			"text": "Two keys per Space, only from environment variables (Q1, r2). The runtime key (`TFD_STRIPE_KEY`, and the key Trifold seals for the Space) is restricted to Checkout Sessions, Billing Portal sessions, Customers, Subscriptions, Subscription Schedules (write), Invoices (read), PaymentIntents (read), Refunds, Webhook Endpoints, and *read* on Products, Prices, Coupons, Promotion Codes and Billing Portal configurations (so `diff` can report portal changes): it cannot change the catalog. Subscription Schedules and PaymentIntents are there for Heirbloom's existing consented renewals (owner, 2026-12-23): its webhook creates a schedule per consenting purchase (`end_behavior=release`, the card from the session's PaymentIntent), lists a customer's schedules to reuse one, and cancels or releases it on cancel and refund (`checkup.ts` in heirbloomtrusts.com). Schedules are not catalog objects, so the catalog-write exclusion stands. The publish key (`TFD_STRIPE_PUBLISH_KEY`) is restricted to *write* on Products, Prices, Coupons, Promotion Codes and Billing Portal configurations, and nothing else; it lives only in the owner's password manager, injected per command (`op run -- tfd catalog publish …`), never in Trifold, CI or a file. `publish` and `adopt` read only the publish key; `check`, `diff` and `reconcile` never read it. Keys come only from those two environment variables: no option and no key file. An option value that looks like a Stripe key (`sk_…`, `rk_…`) is refused with the value redacted. Output and errors show only the key's mode and last 4 characters. A live write needs an `rk_live_` restricted key; an `sk_` key is refused for `publish` and `adopt`. (Card R-26)"
 		},
 		{
 			"id": "R-19",
@@ -351,7 +356,7 @@
 		},
 		{
 			"id": "AC-18",
-			"text": "A fake Stripe client with the runtime key's permissions (it refuses catalog writes) can run `checkoutParams`, a portal session and `diff`, and every catalog write in `applyPlan` fails with it."
+			"text": "A fake Stripe client with the runtime key's permissions (it refuses catalog writes) can run `checkoutParams`, a portal session and `diff`, and can create, list, retrieve, cancel and release a subscription schedule and read a PaymentIntent; every catalog write in `applyPlan` fails with it."
 		},
 		{
 			"id": "AC-19",
